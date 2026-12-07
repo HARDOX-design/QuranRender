@@ -149,6 +149,14 @@ export interface Project {
   publish?: PublishKit
   /** Present when the source was downloaded from OpenDua; null/absent for Quran projects. */
   dua?: DuaInfo | null
+  /** Present when this project was created by Repurpose / AI Shorts from a parent project. */
+  repurpose?: {
+    parentProjectId: string
+    parentTitle: string
+    fromMs: number
+    toMs: number
+    reason?: string
+  } | null
   createdAt: number
   updatedAt: number
 }
@@ -171,6 +179,8 @@ export interface ProjectSummary {
   surahCount: number
   /** Set when the project uses an OpenDua supplication instead of a Quran surah. */
   duaTitle?: string | null
+  /** Set when this project was repurposed from another project. */
+  repurposeParentTitle?: string | null
   reciter: string
   durationMs: number | null
   segmentCount: number
@@ -202,7 +212,7 @@ export interface Asset {
   url: string
 }
 
-export type JobKind = 'download' | 'youtube' | 'trim' | 'align' | 'translate' | 'aitrim' | 'export' | 'ytdlp' | 'thumbnail' | 'imagegen'
+export type JobKind = 'download' | 'youtube' | 'trim' | 'align' | 'translate' | 'aitrim' | 'export' | 'ytdlp' | 'thumbnail' | 'imagegen' | 'repurpose'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
 
 export interface Job {

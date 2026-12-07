@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- **Repurpose & AI Shorts:** menambahkan menu **Repurpose** di header proyek dan daftar proyek Beranda untuk mengubah video tilawah panjang menjadi beberapa proyek **Shorts/Reels** (`9:16`, `1:1`, atau `16:9`) secara otomatis. AI memilih momen paling berkesan dari terjemahan dan jeda alami (mendukung API maupun AI CLI, lengkap dengan mode **Otomatis (tanpa AI)** berbasis batas ayat utuh), tanpa pernah mengirim atau mengubah teks Arab.
+- **Pratinjau & penyesuaian sebelum dibuat:** di dialog Repurpose pengguna dapat memutar cuplikan audio, mengubah judul tiap klip, menggeser batas segmen awal/akhir (`Awal -/+`, `Akhir -/+`), serta memecah otomatis ayat panjang yang berisiko *overflow* di rasio sempit.
+- **Buat & Antre Render langsung:** opsi untuk membuat proyek anak mandiri (dengan audio hasil potong FFmpeg dan penyalinan aset selektif) sekaligus memasukkannya ke antrean render bawaan (`1080p`, `30 fps`), dilengkapi badge kecil `Dari {title}` pada daftar proyek Beranda.
+- **Ubah Rasio Utuh:** tab khusus untuk menggandakan proyek ke rasio baru sambil menyesuaikan posisi *overlay* ke area aman target (`SAFE_AREA`) dan memperingatkan potensi *crop* latar maupun teks *overflow*.
+
 ## 0.14.0
 
 - **Indikator render di latar belakang & Antrean Render:** menambahkan pil status render global di header (`Beranda`, `Proyek`, dan `Pengaturan`) yang menampilkan progres real-time dan jumlah antrean meski dialog ekspor ditutup, serta dialog **Antrean Render** untuk memantau, membatalkan, atau membuka folder hasil ekspor.

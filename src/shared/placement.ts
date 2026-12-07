@@ -1,3 +1,5 @@
+import type { Aspect } from './types'
+
 /**
  * Where an overlay sits. `x`/`y` are a point on the canvas (fractions); `anchorX`/`anchorY` say which part of the overlay
  * stands on that point: 0 = its left/top edge, 0.5 = its middle (the original behavior, so older overlays are unchanged),
@@ -16,6 +18,13 @@ export interface Safe {
   top: number
   bottom: number
   side: number
+}
+
+/** Margins kept clear of platform UI (captions, buttons), as fractions of the canvas. The editor draws the same guide. */
+export const SAFE_AREA: Record<Aspect, Safe> = {
+  '9:16': { top: 0.08, bottom: 0.14, side: 0.1 },
+  '16:9': { top: 0.08, bottom: 0.08, side: 0.08 },
+  '1:1': { top: 0.06, bottom: 0.06, side: 0.06 }
 }
 
 export interface Size {

@@ -12,6 +12,7 @@ import { rangeLabel, useSurahs } from '../lib/quran'
 import { confirmDialog, toast, useApp } from '../store/app'
 import { useJobs } from '../store/jobs'
 import { BatchExportDialog } from './BatchExportDialog'
+import { RepurposeDialog } from './project/RepurposeDialog'
 
 export const ASPECTS: { value: Aspect; label: string }[] = [
   { value: '9:16', label: '9:16 Shorts/Reels' },
@@ -133,7 +134,24 @@ function SurahLine({ p, surah, surahs }: { p: ProjectSummary; surah: SurahInfo |
   )
 }
 
-function ProjectRow({ p, surah, surahs, onOpen, onDuplicate, onRemove }: { p: ProjectSummary; surah: SurahInfo | undefined; surahs: SurahInfo[]; onOpen: () => void; onDuplicate: () => void; onRemove: () => void }) {
+function ProjectRow({
+  p,
+  surah,
+  surahs,
+  onOpen,
+  onRepurpose,
+  onDuplicate,
+  onRemove
+}: {
+  p: ProjectSummary
+  surah: SurahInfo | undefined
+  surahs: SurahInfo[]
+  onOpen: () => void
+  onRepurpose: () => void
+  onDuplicate: () => void
+  onRemove: () => void
+}) {
+  const canRepurpose = p.segmentCount > 0 && (p.durationMs ?? 0) > 0
   return (
     <li className="pl-row">
       <button type="button" className="pl-open" onClick={onOpen}>
@@ -142,7 +160,10 @@ function ProjectRow({ p, surah, surahs, onOpen, onDuplicate, onRemove }: { p: Pr
           <span className="pc-aspect">{p.aspect}</span>
         </span>
         <span className="pl-main">
-          <span className="pl-title">{p.title}</span>
+          <span className="pl-title-row">
+            <span className="pl-title">{p.title}</span>
+            {p.repurposeParentTitle && <span className="qr-badge qr-badge--plain pl-parent">{t('Dari {title}', { title: p.repurposeParentTitle })}</span>}
+          </span>
           <SurahLine p={p} surah={surah} surahs={surahs} />
           <span className="pl-sub">{[p.reciter || t('Qari belum diisi'), p.segmentCount > 0 ? t('{n} segmen', { n: p.segmentCount }) : null].filter(Boolean).join(' · ')}</span>
         </span>
@@ -159,6 +180,16 @@ function ProjectRow({ p, surah, surahs, onOpen, onDuplicate, onRemove }: { p: Pr
         </span>
       </button>
       <span className="pl-actions">
+        <button
+          type="button"
+          className="qr-btn qr-btn--ghost qr-btn--icon"
+          disabled={!canRepurpose}
+          aria-label={t('Repurpose {title}', { title: p.title })}
+          title={t('Repurpose & Shorts')}
+          onClick={onRepurpose}
+        >
+          <Icon name="scissors" size="sm" />
+        </button>
         <button type="button" className="qr-btn qr-btn--ghost qr-btn--icon" aria-label={t('Duplikat {title}', { title: p.title })} title={t('Duplikat')} onClick={onDuplicate}>
           <Icon name="copy" size="sm" />
         </button>
@@ -262,6 +293,7 @@ export function Home() {
   const [script, setScript] = useState<ArabicScript>('kemenag')
   const [name, setName] = useState('')
   const [blankOpen, setBlankOpen] = useState(false)
+  const [repurposeId, setRepurposeId] = useState<string | null>(null)
   const batchOpen = useJobs((s) => s.batchOpen)
   const openBatch = useJobs((s) => s.openBatch)
   const closeBatch = useJobs((s) => s.closeBatch)
@@ -490,7 +522,16 @@ export function Home() {
             {shown.length > 0 && (
               <ul className="pl">
                 {shown.map((p) => (
-                  <ProjectRow key={p.id} p={p} surah={surahOf(p)} surahs={surahs} onOpen={() => go({ name: 'project', id: p.id })} onDuplicate={() => void duplicate(p)} onRemove={() => void remove(p)} />
+                  <ProjectRow
+                    key={p.id}
+                    p={p}
+                    surah={surahOf(p)}
+                    surahs={surahs}
+                    onOpen={() => go({ name: 'project', id: p.id })}
+                    onRepurpose={() => setRepurposeId(p.id)}
+                    onDuplicate={() => void duplicate(p)}
+                    onRemove={() => void remove(p)}
+                  />
                 ))}
               </ul>
             )}
@@ -499,6 +540,7 @@ export function Home() {
       </main>
       {blankOpen && <BlankProjectSheet aspect={aspect} script={script} onClose={() => setBlankOpen(false)} />}
       {batchOpen && projects && <BatchExportDialog projects={projects} onClose={closeBatch} />}
+      {repurposeId && <RepurposeDialog projectId={repurposeId} onClose={() => setRepurposeId(null)} onCreated={() => refresh()} />}
     </div>
   )
 }

@@ -544,7 +544,9 @@ button.word-chip { font: inherit; }
 .pl-thumb .preset-thumb { height: 52px; width: auto; max-width: 84px; border-radius: var(--r-xs); box-shadow: 0 0 0 1px var(--border); }
 .pl-thumb .pc-aspect { left: 4px; bottom: 4px; }
 .pl-main { display: grid; gap: 3px; min-width: 0; }
+.pl-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .pl-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); font-weight: 600; }
+.pl-parent { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-surah { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; font-size: var(--fs-13); color: var(--text-2); }
 .pl-surah b { color: var(--text); font-weight: 600; white-space: nowrap; }
 .pl-surah--none { color: var(--text-3); }
@@ -660,3 +662,19 @@ button.word-chip { font: inherit; }
 .bg-clip__name b { font-size: var(--fs-12); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bg-clip__actions { display: flex; gap: 1px; flex: none; }
 .bg-clip__times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+
+/* Repurpose & AI Shorts */
+.rp-body { gap: var(--sp-3); }
+.rp-tabs .qr-seg { width: fit-content; }
+.rp-config { gap: var(--sp-3); align-items: start; }
+.rp-run { display: flex; align-items: center; gap: var(--sp-2); }
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); max-height: 360px; overflow: auto; }
+.rp-card { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--bg-sunken); }
+.rp-card.is-selected { border-color: var(--accent); }
+.rp-card__top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.rp-card__title { flex: 1 1 200px; min-width: 0; }
+.rp-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-12); color: var(--text-2); }
+.rp-card__reason { flex: 1 1 240px; min-width: 0; }
+.rp-card__warn { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--warning); font-size: var(--fs-12); }
+.rp-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.rp-nudge { display: inline-flex; align-items: center; gap: 2px; }

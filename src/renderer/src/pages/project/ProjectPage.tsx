@@ -9,6 +9,7 @@ import { useProject } from '../../store/project'
 import { EditorStep } from './EditorStep'
 import { ExportDialog } from './ExportDialog'
 import { PublishDialog } from './PublishDialog'
+import { RepurposeDialog } from './RepurposeDialog'
 import { SourceStep } from './SourceStep'
 import { SyncStep } from './SyncStep'
 import { TextStep } from './TextStep'
@@ -36,7 +37,7 @@ export function ProjectPage({ id }: { id: string }) {
   const saveState = useProject((s) => s.saveState)
   const saveError = useProject((s) => s.saveError)
   const [exportOpen, setExportOpen] = useState(false)
-  const [dialog, setDialog] = useState<'thumbnail' | 'publish' | null>(null)
+  const [dialog, setDialog] = useState<'thumbnail' | 'publish' | 'repurpose' | null>(null)
 
   useEffect(() => {
     void window.api.projects.get(id).then(
@@ -129,6 +130,15 @@ export function ProjectPage({ id }: { id: string }) {
         </ol>
         <div className="r">
           <RenderStatusPill />
+          <button
+            type="button"
+            className="qr-btn qr-btn--ghost"
+            disabled={!project.sourceAssetId || project.segments.length === 0}
+            onClick={() => void useProject.getState().flush().then(() => setDialog('repurpose'))}
+          >
+            <Icon name="scissors" />
+            {t('Repurpose')}
+          </button>
           <button type="button" className="qr-btn qr-btn--ghost" onClick={() => setDialog('thumbnail')}>
             <Icon name="image" />
             Thumbnail
@@ -160,6 +170,7 @@ export function ProjectPage({ id }: { id: string }) {
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
       {dialog === 'thumbnail' && <ThumbnailDialog onClose={() => setDialog(null)} />}
       {dialog === 'publish' && <PublishDialog onClose={() => setDialog(null)} />}
+      {dialog === 'repurpose' && <RepurposeDialog projectId={project.id} onClose={() => setDialog(null)} />}
     </div>
   )
 }

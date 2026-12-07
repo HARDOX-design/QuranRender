@@ -3,6 +3,13 @@ import type { OpenDuaEntry } from './dua'
 import type { ExportRange } from './exportRange'
 import type { ImageRequest } from './imagegen'
 import type { PlatformId, PublishFacts, PublishKit } from './publish'
+import type {
+  RepurposeAnalyzeOptions,
+  RepurposeAnalyzeResult,
+  RepurposeCreateOptions,
+  RepurposeCreateResult,
+  RepurposeReframeOptions
+} from './repurpose'
 import type { CacheId, StorageProject, StorageUsage } from './storage'
 import type { StockItem, StockPage, StockProvider, StockQuery } from './stock'
 import type { UpdateState } from './updater'
@@ -149,6 +156,13 @@ export interface StudioApi {
     /** Save dialog, then writes `text`; null when canceled. */
     saveText(defaultName: string, text: string): Promise<string | null>
   }
+  repurpose: {
+    analyze(projectId: string, options: RepurposeAnalyzeOptions): Promise<Job>
+    analyzeResult(jobId: string): Promise<RepurposeAnalyzeResult | null>
+    reframe(projectId: string, options: RepurposeReframeOptions): Promise<ProjectSummary>
+    createClips(projectId: string, options: RepurposeCreateOptions): Promise<Job>
+    createResult(jobId: string): Promise<RepurposeCreateResult | null>
+  }
   app: {
     openExternal(url: string): Promise<void>
     copyText(text: string): Promise<void>
@@ -181,6 +195,7 @@ export const CHANNELS: { [G in Group]: (keyof StudioApi[G])[] } = {
   stock: ['keys', 'setKey', 'clearKey', 'search', 'download'],
   ai: ['generateImage'],
   publish: ['facts', 'frame', 'thumbnail', 'generate', 'saveText'],
+  repurpose: ['analyze', 'analyzeResult', 'reframe', 'createClips', 'createResult'],
   jobs: ['list', 'cancel'],
   updater: ['state', 'check', 'download', 'open'],
   storage: ['usage', 'clear', 'assets', 'deleteAssets'],

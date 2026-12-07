@@ -81,6 +81,7 @@ function summary(p: Project): ProjectSummary {
     aspect: p.aspect,
     ...coverage(p),
     duaTitle: p.dua?.title ?? null,
+    repurposeParentTitle: p.repurpose?.parentTitle ?? null,
     reciter: p.reciter,
     durationMs: src?.durationMs ?? null,
     segmentCount: p.segments.length,
@@ -88,6 +89,10 @@ function summary(p: Project): ProjectSummary {
     backgroundColor: p.background.color,
     updatedAt: p.updatedAt
   }
+}
+
+export function projectSummary(p: Project): ProjectSummary {
+  return summary(p)
 }
 
 export function listProjects(): ProjectSummary[] {

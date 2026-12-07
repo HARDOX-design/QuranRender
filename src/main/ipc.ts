@@ -8,6 +8,7 @@ import { cliStatus } from './cli'
 import { registerImageIpc } from './imagegen'
 import { registerPublishIpc } from './publish'
 import { registerQuranIpc } from './quran'
+import { registerRepurposeIpc } from './repurpose'
 import { bundle, createProject, duplicateProject, listProjects, recentExportJobs, removeProject, saveProject } from './repo'
 import { aiKeyStatus, clearAiKey, getSettings, setAiKey, setSettings } from './settings'
 import { registerSourcesIpc } from './sources'
@@ -76,4 +77,5 @@ export function registerIpc(): void {
   registerAmbientIpc()
   registerStorageIpc()
   registerUpdaterIpc()
+  registerRepurposeIpc()
 }

@@ -181,7 +181,7 @@ async function start(o: ExportOptions): Promise<Job> {
   })
 }
 
-async function batchStart(projectIds: string[], options: Omit<ExportOptions, 'projectId' | 'range'>): Promise<BatchExportResult> {
+export async function batchStart(projectIds: string[], options: Omit<ExportOptions, 'projectId' | 'range'>): Promise<BatchExportResult> {
   const uniqueIds = [...new Set(projectIds)]
   const queued: Job[] = []
   const skipped: BatchExportResult['skipped'] = []
