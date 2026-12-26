@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   DEFAULT_BG_TRANSITION_MS,
   MAX_BG_TRANSITION_MS,
@@ -14,18 +14,30 @@ import type { Asset } from '@shared/types'
 import { useProject } from '../../../store/project'
 import { toast } from '../../../store/app'
 import { errorText } from '../../../lib/format'
-import { Icon, Segmented } from '../../../components/ui'
+import { Icon } from '../../../components/ui'
 import { BackgroundPicker } from './BackgroundPicker'
-import { ColorRow, SelectRow, Section, setBackground, Slider } from './controls'
+import { ColorRow, SelectRow, setBackground, Slider } from './controls'
 
 type Kind = 'color' | 'image' | 'video' | 'multi' | 'source' | 'motion'
+
+function AccordionSection({ title, meta, defaultOpen = true, children }: { title: string; meta?: string; defaultOpen?: boolean; children: ReactNode }) {
+  return (
+    <details className="qr-group ed-group" open={defaultOpen}>
+      <summary>
+        <Icon name="chevron-down" size="sm" />
+        <span className="ed-group__title">{title}</span>
+        {meta && <span className="ed-group__meta">{meta}</span>}
+      </summary>
+      <div className="ed-group__body">{children}</div>
+    </details>
+  )
+}
 
 export function BackgroundPanel({ durationMs }: { durationMs: number }) {
   const project = useProject((s) => s.project!)
   const assets = useProject((s) => s.assets)
   const bg = project.background
   const [pickerMode, setPickerMode] = useState<'single' | 'append' | null>(null)
-  const loopLabel = useId()
   const source = project.sourceAssetId ? assets[project.sourceAssetId] : undefined
   const media = bg.assetId ? assets[bg.assetId] : undefined
   const clips = bg.clips ?? []
@@ -69,6 +81,14 @@ export function BackgroundPanel({ durationMs }: { durationMs: number }) {
     }
   }
 
+  const convertToMulti = () => {
+    if ((bg.kind === 'image' || bg.kind === 'video') && bg.assetId && clips.length === 0) {
+      const seeded: BackgroundClip = { id: crypto.randomUUID(), kind: bg.kind, assetId: bg.assetId, startMs: 0, endMs: Math.max(1000, Math.round(durationMs)) }
+      setBackground({ kind: 'multi', assetId: null, clips: [seeded], transitionMs: bg.transitionMs ?? DEFAULT_BG_TRANSITION_MS })
+    }
+    setPickerMode('append')
+  }
+
   const setClipTime = (id: string, edge: 'startMs' | 'endMs', sec: number) => {
     if (!Number.isFinite(sec)) return
     const ms = Math.max(0, Math.min(Math.round(durationMs), Math.round(sec * 1000)))
@@ -81,36 +101,183 @@ export function BackgroundPanel({ durationMs }: { durationMs: number }) {
   }
 
   const hasVideo = bg.kind === 'video' || (bg.kind === 'multi' && clips.some((c) => c.kind === 'video'))
+  const activeMotion = MOTION_TYPES.find((m) => m.id === motion.type)
+  const kindMeta =
+    bg.kind === 'color'
+      ? t('Warna polos')
+      : bg.kind === 'image'
+        ? t('Gambar')
+        : bg.kind === 'video'
+          ? t('Video')
+          : bg.kind === 'multi'
+            ? t('Multi ({n})', { n: clips.length })
+            : bg.kind === 'source'
+              ? t('Video sumber')
+              : activeMotion
+                ? t(activeMotion.label)
+                : t('Latar gerak')
+
+  const adjMeta =
+    bg.dim > 0
+      ? t('Gelap {pct}%', { pct: Math.round(bg.dim * 100) })
+      : bg.blur > 0 && bg.kind !== 'motion'
+        ? t('Buram {n}', { n: bg.blur })
+        : t('Standar')
 
   return (
-    <div className="ed-panel-body">
-      <Section title={t('Latar')}>
-        <Segmented<Kind>
-          ariaLabel={t('Jenis latar')}
+    <div className="ed-panel-body ed-panel-body--flush">
+      <AccordionSection title={t('Latar')} meta={kindMeta} defaultOpen>
+        <SelectRow<Kind>
+          label={t('Jenis latar')}
           value={bg.kind}
           onChange={switchKind}
           options={[
-            { value: 'color', label: t('Warna') },
-            { value: 'image', label: t('Gambar'), disabled: !media && bg.kind !== 'image' },
-            { value: 'video', label: t('Video'), disabled: !media && bg.kind !== 'video' },
-            { value: 'multi', label: t('Multi') },
-            { value: 'source', label: t('Sumber'), disabled: source?.kind !== 'video', title: source?.kind !== 'video' ? t('Sumber proyek ini bukan video') : undefined },
-            { value: 'motion', label: t('Gerak') }
+            { value: 'color', label: t('Warna polos') },
+            { value: 'image', label: t('Gambar') },
+            { value: 'video', label: t('Video') },
+            { value: 'multi', label: t('Multi latar') },
+            {
+              value: 'source',
+              label: t('Video sumber'),
+              disabled: source?.kind !== 'video',
+              title: source?.kind !== 'video' ? t('Sumber proyek ini bukan video') : undefined
+            },
+            { value: 'motion', label: t('Latar gerak') }
           ]}
         />
-        {bg.kind === 'motion' ? (
-          <>
-            <SelectRow<MotionType> label={t('Jenis gerak')} value={motion.type} options={MOTION_TYPES.map((m) => ({ value: m.id, label: t(m.label) }))} onChange={(type) => setMotion({ type })} />
-            <p className="pn-note">{t(MOTION_TYPES.find((m) => m.id === motion.type)?.hint ?? '')}</p>
-            <ColorRow label={t('Warna 1')} value={motion.colorA} onChange={(colorA) => setMotion({ colorA }, 'motionA')} />
-            <ColorRow label={t('Warna 2')} value={motion.colorB} onChange={(colorB) => setMotion({ colorB }, 'motionB')} />
-            <Slider label={t('Kecepatan')} value={motion.speed} min={0.25} max={2} step={0.05} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} onChange={(speed) => setMotion({ speed }, 'motionSpeed')} />
-          </>
-        ) : (
+
+        {bg.kind === 'color' && (
           <ColorRow label={t('Warna')} value={bg.color} onChange={(color) => setBackground({ color }, 'bgColor')} />
         )}
 
-        {bg.kind === 'multi' ? (
+        {bg.kind === 'motion' && (
+          <>
+            <SelectRow<MotionType>
+              label={t('Jenis gerak')}
+              value={motion.type}
+              options={MOTION_TYPES.map((m) => ({ value: m.id, label: t(m.label) }))}
+              onChange={(type) => setMotion({ type })}
+            />
+            {activeMotion && <p className="pn-note">{t(activeMotion.hint)}</p>}
+            <ColorRow label={t('Warna 1')} value={motion.colorA} onChange={(colorA) => setMotion({ colorA }, 'motionA')} />
+            <ColorRow label={t('Warna 2')} value={motion.colorB} onChange={(colorB) => setMotion({ colorB }, 'motionB')} />
+            <Slider
+              label={t('Kecepatan')}
+              value={motion.speed}
+              min={0.25}
+              max={2}
+              step={0.05}
+              format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`}
+              onChange={(speed) => setMotion({ speed }, 'motionSpeed')}
+            />
+          </>
+        )}
+
+        {bg.kind === 'source' && (
+          <p className="pn-note">{t('Video sumber proyek diputar di belakang teks ayat.')}</p>
+        )}
+
+        {bg.kind === 'image' && (
+          media && media.kind === 'image' ? (
+            <div className="bg-card">
+              <div className="bg-card__row">
+                <span className="bg-clip__thumb">
+                  <img src={media.url} alt="" aria-hidden="true" />
+                </span>
+                <span className="bg-card__name" title={media.name}>
+                  {media.name}
+                </span>
+              </div>
+              <div className="card-actions">
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('image', false)}>
+                  {t('Ganti')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => setPickerMode('single')}>
+                  <Icon name="search" size="sm" />
+                  {t('Stok / AI')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={convertToMulti}>
+                  <Icon name="plus" size="sm" />
+                  {t('Multi')}
+                </button>
+                <button
+                  type="button"
+                  className="qr-btn qr-btn--danger qr-btn--sm"
+                  onClick={() => setBackground({ kind: 'color', assetId: null, clips: [] })}
+                >
+                  <Icon name="trash-2" size="sm" />
+                  {t('Hapus')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="stack">
+              <div className="card-actions">
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('image', false)}>
+                  <Icon name="image" size="sm" />
+                  {t('Pilih gambar')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--primary qr-btn--sm" onClick={() => setPickerMode('single')}>
+                  <Icon name="search" size="sm" />
+                  {t('Stok / AI')}
+                </button>
+              </div>
+              <p className="pn-note">{t('Pilih berkas gambar dari komputer, cari foto stok, atau buat latar dengan AI.')}</p>
+            </div>
+          )
+        )}
+
+        {bg.kind === 'video' && (
+          media && media.kind === 'video' ? (
+            <div className="bg-card">
+              <div className="bg-card__row">
+                <span className="bg-clip__thumb">
+                  <video src={`${media.url}#t=0.1`} muted preload="metadata" tabIndex={-1} aria-hidden="true" />
+                </span>
+                <span className="bg-card__name" title={media.name}>
+                  {media.name}
+                </span>
+              </div>
+              <div className="card-actions">
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('video', false)}>
+                  {t('Ganti')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => setPickerMode('single')}>
+                  <Icon name="search" size="sm" />
+                  {t('Stok / AI')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={convertToMulti}>
+                  <Icon name="plus" size="sm" />
+                  {t('Multi')}
+                </button>
+                <button
+                  type="button"
+                  className="qr-btn qr-btn--danger qr-btn--sm"
+                  onClick={() => setBackground({ kind: 'color', assetId: null, clips: [] })}
+                >
+                  <Icon name="trash-2" size="sm" />
+                  {t('Hapus')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="stack">
+              <div className="card-actions">
+                <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('video', false)}>
+                  <Icon name="film" size="sm" />
+                  {t('Pilih video')}
+                </button>
+                <button type="button" className="qr-btn qr-btn--primary qr-btn--sm" onClick={() => setPickerMode('single')}>
+                  <Icon name="search" size="sm" />
+                  {t('Stok / AI')}
+                </button>
+              </div>
+              <p className="pn-note">{t('Pilih video latar dari komputer atau cari video stok.')}</p>
+            </div>
+          )
+        )}
+
+        {bg.kind === 'multi' && (
           <div className="stack">
             <div className="card-actions">
               <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('image', true)}>
@@ -231,75 +398,31 @@ export function BackgroundPanel({ durationMs }: { durationMs: number }) {
               </>
             )}
           </div>
-        ) : (
-          <>
-            <div className="card-actions">
-              <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('image', false)}>
-                <Icon name="image" size="sm" />
-                {t('Pilih gambar')}
-              </button>
-              <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick('video', false)}>
-                <Icon name="film" size="sm" />
-                {t('Pilih video')}
-              </button>
-            </div>
-            <div className="card-actions">
-              <button type="button" className="qr-btn qr-btn--primary qr-btn--sm" onClick={() => setPickerMode('single')}>
-                <Icon name="search" size="sm" />
-                {t('Cari foto stok atau buat dengan AI')}
-              </button>
-            </div>
-            {media && (bg.kind === 'image' || bg.kind === 'video') && (
-              <div className="bg-card">
-                <div className="bg-card__row">
-                  <span className="bg-clip__thumb">
-                    {media.kind === 'image' ? (
-                      <img src={media.url} alt="" aria-hidden="true" />
-                    ) : (
-                      <video src={`${media.url}#t=0.1`} muted preload="metadata" tabIndex={-1} aria-hidden="true" />
-                    )}
-                  </span>
-                  <span className="bg-card__name" title={media.name}>
-                    {media.name}
-                  </span>
-                </div>
-                <div className="card-actions">
-                  <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void pick(media.kind === 'video' ? 'video' : 'image', false)}>
-                    {t('Ganti')}
-                  </button>
-                  <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => setPickerMode('append')}>
-                    <Icon name="plus" size="sm" />
-                    {t('Tambah latar')}
-                  </button>
-                  <button
-                    type="button"
-                    className="qr-btn qr-btn--danger qr-btn--sm"
-                    onClick={() => setBackground({ kind: 'color', assetId: null, clips: [] })}
-                  >
-                    <Icon name="trash-2" size="sm" />
-                    {t('Hapus latar')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
         )}
-      </Section>
-      <Section title={t('Penyesuaian')}>
-        <Slider label={t('Gelapkan')} value={bg.dim} min={0} max={0.9} step={0.01} onChange={(dim) => setBackground({ dim }, 'bgDim')} />
-        {bg.kind !== 'motion' && <Slider label={t('Buramkan')} value={bg.blur} min={0} max={40} step={1} format={(v) => `${v}`} onChange={(blur) => setBackground({ blur }, 'bgBlur')} />}
-        {hasVideo && (
-          <>
-            <span className="qr-label" id={loopLabel}>
-              {t('Jika video lebih pendek')}
-            </span>
-            <Segmented<LoopMode> labelledBy={loopLabel} value={bg.loop ?? 'repeat'} onChange={(loop) => setBackground({ loop })} options={LOOP_MODES.map((m) => ({ value: m.id, label: t(m.label), title: t(m.hint) }))} />
-            <p className="pn-note">
-              {t(LOOP_MODES.find((m) => m.id === (bg.loop ?? 'repeat'))?.hint ?? '')} {t('Video latar diputar tanpa suara sampai tilawah selesai.')}
-            </p>
-          </>
-        )}
-      </Section>
+      </AccordionSection>
+
+      {bg.kind !== 'color' && (
+        <AccordionSection title={t('Penyesuaian')} meta={adjMeta} defaultOpen>
+          <Slider label={t('Gelapkan')} value={bg.dim} min={0} max={0.9} step={0.01} onChange={(dim) => setBackground({ dim }, 'bgDim')} />
+          {bg.kind !== 'motion' && (
+            <Slider label={t('Buramkan')} value={bg.blur} min={0} max={40} step={1} format={(v) => `${v}`} onChange={(blur) => setBackground({ blur }, 'bgBlur')} />
+          )}
+          {hasVideo && (
+            <>
+              <SelectRow<LoopMode>
+                label={t('Jika video lebih pendek')}
+                value={bg.loop ?? 'repeat'}
+                onChange={(loop) => setBackground({ loop })}
+                options={LOOP_MODES.map((m) => ({ value: m.id, label: t(m.label), title: t(m.hint) }))}
+              />
+              <p className="pn-note">
+                {t(LOOP_MODES.find((m) => m.id === (bg.loop ?? 'repeat'))?.hint ?? '')} {t('Video latar diputar tanpa suara sampai tilawah selesai.')}
+              </p>
+            </>
+          )}
+        </AccordionSection>
+      )}
+
       {pickerMode && <BackgroundPicker onClose={() => setPickerMode(null)} onPick={onPickerPick} />}
     </div>
   )

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1
+
+- **Polesan panel Latar (`BackgroundPanel`):** menyamakan desain dengan panel Gaya & Pengaturan v0.17.0 — pemilih **Jenis latar** memakai dropdown (`Warna polos`, `Gambar`, `Video`, `Multi latar`, `Video sumber`, `Latar gerak`), memakai accordion `.qr-group` dengan ringkasan status aktif, menampilkan **hanya** kontrol milik jenis latar yang sedang dipilih, dan menyembunyikan seksi **Penyesuaian** saat memilih *Warna polos* serta mengganti pemilih mode *loop* video ke dropdown.
+
 ## 0.17.0
 
 - **Konsistensi warna brand ungu (Nila) untuk seluruh penanda aktif:** kontrol `Segmented` terpilih, tombol preset aktif (`aria-pressed="true"`), item overlay terpilih, dan navigasi rail kini seragam memakai latar `--accent-subtle` dan teks `--accent` sesuai rel Editor.

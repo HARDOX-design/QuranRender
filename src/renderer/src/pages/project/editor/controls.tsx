@@ -104,7 +104,7 @@ export function SelectRow<T extends string>({
 }: {
   label: string
   value: T
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<{ value: T; label: string; disabled?: boolean; title?: string }>
   onChange: (v: T) => void
 }) {
   const id = useId()
@@ -116,7 +116,7 @@ export function SelectRow<T extends string>({
       <span className="qr-field">
         <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled} title={o.title}>
               {o.label}
             </option>
           ))}
