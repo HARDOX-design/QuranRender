@@ -3,8 +3,8 @@ import { CLAUDE_MODEL_ALIASES, CLI_IMAGE_TOOLS, CLI_TOOLS } from '@shared/aiTool
 import type { CliStatus, CliToolInfo } from '@shared/aiTools'
 import { LANGS, msg, t } from '@shared/i18n'
 import { SUPPORT_LINKS } from '@shared/support'
-import type { AlignProvider, KeyStatus, Settings as SettingsT } from '@shared/types'
-import { Icon, Segmented } from '../components/ui'
+import type { AlignProvider, ArabicScript, KeyStatus, Settings as SettingsT } from '@shared/types'
+import { Icon } from '../components/ui'
 import { RenderStatusPill } from '../components/RenderStatusPill'
 import { errorText } from '../lib/format'
 import { applyLanguage } from '../lib/language'
@@ -81,13 +81,48 @@ function ToolPicker<T extends string>({
   )
 }
 
-function Section({ id, title, lead, children }: { id: SectionId; title: string; lead?: string; children: ReactNode }) {
+function SelectField<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange
+}: {
+  id: string
+  label: string
+  value: T
+  options: ReadonlyArray<{ value: T; label: string }>
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="field-row">
+      <label className="lbl" htmlFor={id}>
+        {label}
+      </label>
+      <span className="qr-field">
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </span>
+    </div>
+  )
+}
+
+function Section({ id, title, badge, badgeTone = 'plain', lead, children }: { id: SectionId; title: string; badge?: string; badgeTone?: 'plain' | 'accent' | 'success'; lead?: string; children: ReactNode }) {
+  const badgeClass = badgeTone === 'accent' ? 'qr-badge qr-badge--accent' : badgeTone === 'success' ? 'qr-badge qr-badge--success' : 'qr-badge qr-badge--plain'
   return (
     <section id={`st-${id}`} className="qr-panel st-section" aria-labelledby={`st-${id}-h`}>
       <div className="st-section__head">
-        <h2 id={`st-${id}-h`} className="qr-panel__title">
-          {title}
-        </h2>
+        <div className="st-section__row">
+          <h2 id={`st-${id}-h`} className="qr-panel__title">
+            {title}
+          </h2>
+          {badge && <span className={badgeClass}>{badge}</span>}
+        </div>
         {lead && <p>{lead}</p>}
       </div>
       <div className="insp-pad">{children}</div>
@@ -173,6 +208,89 @@ export function Settings() {
 
   const back = route.name === 'settings' && route.back ? route.back : { name: 'home' as const }
   if (!s) return null
+
+  const alignProvider: AlignProvider = s.alignProvider ?? 'qua'
+  const renderApiFields = (withModel: boolean) => (
+    <>
+      <span className="qr-help">
+        {withModel
+          ? t('Semua layanan yang kompatibel dengan API OpenAI bisa dipakai. Kunci disimpan terenkripsi di Keychain.')
+          : t('Alamat dan kunci API ini dipakai pembuat gambar "API kompatibel OpenAI". Kunci disimpan terenkripsi di Keychain.')}
+      </span>
+      <div className="card-actions">
+        {AI_PRESETS.map((p) => {
+          const activePreset = s.aiBaseUrl.replace(/\/+$/, '') === p.url.replace(/\/+$/, '')
+          return (
+            <button
+              key={p.url}
+              type="button"
+              className="qr-btn qr-btn--secondary qr-btn--sm"
+              aria-pressed={activePreset}
+              onClick={() => void set({ aiBaseUrl: p.url, aiModel: p.model })}
+            >
+              {t(p.label)}
+            </button>
+          )
+        })}
+      </div>
+      <div className="qr-fieldset">
+        <label className="qr-label" htmlFor="ai-url">
+          {t('Alamat API')}
+        </label>
+        <span className="qr-field">
+          <input id="ai-url" defaultValue={s.aiBaseUrl} key={s.aiBaseUrl} onBlur={(e) => void set({ aiBaseUrl: e.target.value.trim() })} />
+        </span>
+      </div>
+      {withModel && (
+        <div className="qr-fieldset">
+          <label className="qr-label" htmlFor="ai-model">
+            {t('Model')}
+          </label>
+          <span className="qr-field">
+            <input id="ai-model" defaultValue={s.aiModel} key={s.aiModel} onBlur={(e) => void set({ aiModel: e.target.value.trim() })} />
+          </span>
+        </div>
+      )}
+      <div className="qr-fieldset">
+        <label className="qr-label" htmlFor="ai-key">
+          {t('Kunci API')} {key?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: key.preview ?? '' })}</span>}
+        </label>
+        <span className="qr-field">
+          <input id="ai-key" type="password" value={newKey} placeholder={t('Tempel kunci baru')} onChange={(e) => setNewKey(e.target.value)} />
+        </span>
+      </div>
+      <div className="card-actions">
+        <button
+          type="button"
+          className="qr-btn qr-btn--primary qr-btn--sm"
+          disabled={!newKey.trim()}
+          onClick={() =>
+            void window.api.settings.setAiKey(newKey).then(
+              (k) => {
+                setKey(k)
+                setNewKey('')
+                toast('success', t('Kunci AI disimpan.'))
+              },
+              (e) => toast('error', errorText(e))
+            )
+          }
+        >
+          {t('Simpan kunci')}
+        </button>
+        {key?.configured && (
+          <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearAiKey().then(setKey)}>
+            {t('Hapus kunci')}
+          </button>
+        )}
+        {withModel && (
+          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" disabled={testing} onClick={runTest}>
+            {testing ? t('Menguji…') : t('Uji koneksi')}
+          </button>
+        )}
+      </div>
+    </>
+  )
+
   return (
     <div className="home">
       <header className="app-hd">
@@ -197,194 +315,207 @@ export function Settings() {
 
           <div className="st-content">
             <Section id="general" title={t('Umum')}>
-              <div className="field-row">
-                <span className="lbl" id="st-lang">
-                  {t('Bahasa')}
-                </span>
-                <Segmented labelledBy="st-lang" value={s.language} onChange={(language) => void set({ language })} options={LANGS} />
-              </div>
+              <SelectField
+                id="st-lang"
+                label={t('Bahasa')}
+                value={s.language}
+                options={LANGS}
+                onChange={(language) => void set({ language })}
+              />
               <span className="qr-help">{t('Bahasa aplikasi, pesan dari aplikasi, dan teks yang ikut tergambar di video. Terjemahan ayat dipilih terpisah di langkah Teks.')}</span>
-              <div className="field-row">
-                <span className="lbl">{t('Tema')}</span>
-                <Segmented
-                  ariaLabel={t('Tema')}
-                  value={s.theme}
-                  onChange={(theme) => void set({ theme })}
-                  options={[
-                    { value: 'system', label: t('Sistem') },
-                    { value: 'light', label: t('Terang') },
-                    { value: 'dark', label: t('Gelap') }
-                  ]}
-                />
-              </div>
-              <div className="field-row">
-                <span className="lbl">{t('Teks Arab')}</span>
-                <Segmented ariaLabel={t('Teks Arab bawaan')} value={s.script} onChange={(script) => void set({ script })} options={SCRIPTS} />
-              </div>
+              <SelectField
+                id="st-theme"
+                label={t('Tema')}
+                value={s.theme}
+                options={[
+                  { value: 'system', label: t('Sistem') },
+                  { value: 'light', label: t('Terang') },
+                  { value: 'dark', label: t('Gelap') }
+                ]}
+                onChange={(theme) => void set({ theme })}
+              />
+              <SelectField<ArabicScript>
+                id="st-script"
+                label={t('Teks Arab')}
+                value={s.script}
+                options={SCRIPTS}
+                onChange={(script) => void set({ script })}
+              />
               <span className="qr-help">{t('Teks Arab bawaan untuk proyek baru. Uthmani dan QPC diunduh dari Quran.com saat pertama dipakai.')}</span>
             </Section>
 
-            <Section id="aligner" title={t('Penyelaras AI')} lead={t('Dipakai untuk sinkron otomatis ayat dan waktu kata di langkah Sinkron.')}>
-              <div className="field-row">
-                <span className="lbl" id="st-align-prov">
-                  {t('Layanan bawaan')}
-                </span>
-                <Segmented<AlignProvider>
-                  labelledBy="st-align-prov"
-                  value={s.alignProvider ?? 'qua'}
-                  onChange={(alignProvider) => void set({ alignProvider })}
-                  options={[
-                    { value: 'qua', label: 'QUA (HF Space)' },
-                    { value: 'whisper', label: 'Whisper API' }
-                  ]}
-                />
-              </div>
+            <Section
+              id="aligner"
+              title={t('Penyelaras AI')}
+              badge={alignProvider === 'whisper' ? 'Whisper API' : 'QUA'}
+              badgeTone="accent"
+              lead={t('Dipakai untuk sinkron otomatis ayat dan waktu kata di langkah Sinkron.')}
+            >
+              <SelectField<AlignProvider>
+                id="st-align-prov"
+                label={t('Layanan bawaan')}
+                value={alignProvider}
+                options={[
+                  { value: 'qua', label: 'QUA (HF Space)' },
+                  { value: 'whisper', label: 'Whisper API' }
+                ]}
+                onChange={(p) => void set({ alignProvider: p })}
+              />
 
-              <div className="qr-fieldset">
-                <label className="qr-label" htmlFor="aligner-url">
-                  {t('URL Server QUA')}
-                </label>
-                <div className="exp-folder-row">
-                  <span className="qr-field exp-folder">
-                    <input
-                      id="aligner-url"
-                      defaultValue={s.alignerUrl || DEFAULT_ALIGNER_URL}
-                      key={s.alignerUrl || DEFAULT_ALIGNER_URL}
-                      placeholder={DEFAULT_ALIGNER_URL}
-                      onBlur={(e) => void set({ alignerUrl: e.target.value.trim() || DEFAULT_ALIGNER_URL })}
-                    />
-                  </span>
-                  <button
-                    type="button"
-                    className="qr-btn qr-btn--ghost qr-btn--sm"
-                    onClick={() => void set({ alignerUrl: DEFAULT_ALIGNER_URL })}
-                  >
-                    {t('Bawaan')}
-                  </button>
-                </div>
-                <span className="qr-help">{t('Ganti dengan URL Space duplikat Hugging Face atau server lokal Anda jika layanan publik sedang penuh atau tidak aktif.')}</span>
-              </div>
-
-              <div className="qr-fieldset">
-                <label className="qr-label" htmlFor="hf-token">
-                  {t('Token Hugging Face (opsional)')} {hfToken?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: hfToken.preview ?? '' })}</span>}
-                </label>
-                <span className="qr-field">
-                  <input id="hf-token" type="password" value={newHfToken} placeholder={t('hf_... (opsional untuk Space privat)')} onChange={(e) => setNewHfToken(e.target.value)} />
-                </span>
-                <div className="card-actions">
-                  <button
-                    type="button"
-                    className="qr-btn qr-btn--secondary qr-btn--sm"
-                    disabled={!newHfToken.trim()}
-                    onClick={() =>
-                      void window.api.settings.setAlignerToken(newHfToken).then(
-                        (k) => {
-                          setHfToken(k)
-                          setNewHfToken('')
-                          toast('success', t('Token Hugging Face disimpan.'))
-                        },
-                        (e) => toast('error', errorText(e))
-                      )
-                    }
-                  >
-                    {t('Simpan token')}
-                  </button>
-                  {hfToken?.configured && (
-                    <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearAlignerToken().then(setHfToken)}>
-                      {t('Hapus token')}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="upd-box">
-                <span className="qr-label">{t('Cadangan: Whisper API + Pencocokan Lokal')}</span>
-                <span className="qr-help">{t('Teks Arab tetap diambil utuh dari quran.db. Whisper hanya menghasilkan waktu kata yang dicocokkan secara lokal.')}</span>
-                <div className="card-actions">
-                  {WHISPER_PRESETS.map((p) => (
-                    <button key={p.url} type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void set({ whisperBaseUrl: p.url, whisperModel: p.model })}>
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="qr-fieldset">
-                  <label className="qr-label" htmlFor="whisper-url">
-                    {t('Alamat API Whisper')}
-                  </label>
-                  <span className="qr-field">
-                    <input
-                      id="whisper-url"
-                      defaultValue={s.whisperBaseUrl ?? ''}
-                      key={s.whisperBaseUrl ?? ''}
-                      placeholder={t('Kosongkan untuk memakai Alamat API di Layanan AI')}
-                      onBlur={(e) => void set({ whisperBaseUrl: e.target.value.trim() })}
-                    />
-                  </span>
-                </div>
-                <div className="qr-fieldset">
-                  <label className="qr-label" htmlFor="whisper-model">
-                    {t('Model Whisper')}
-                  </label>
-                  <span className="qr-field">
-                    <input
-                      id="whisper-model"
-                      defaultValue={s.whisperModel || 'whisper-large-v3-turbo'}
-                      key={s.whisperModel || 'whisper-large-v3-turbo'}
-                      onBlur={(e) => void set({ whisperModel: e.target.value.trim() || 'whisper-large-v3-turbo' })}
-                    />
-                  </span>
-                </div>
-                <div className="qr-fieldset">
-                  <label className="qr-label" htmlFor="whisper-key">
-                    {t('Kunci API Whisper (opsional)')} {whisperKey?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: whisperKey.preview ?? '' })}</span>}
-                  </label>
-                  <span className="qr-field">
-                    <input id="whisper-key" type="password" value={newWhisperKey} placeholder={t('Kosongkan untuk memakai Kunci AI di bawah')} onChange={(e) => setNewWhisperKey(e.target.value)} />
-                  </span>
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="qr-btn qr-btn--secondary qr-btn--sm"
-                      disabled={!newWhisperKey.trim()}
-                      onClick={() =>
-                        void window.api.settings.setWhisperKey(newWhisperKey).then(
-                          (k) => {
-                            setWhisperKey(k)
-                            setNewWhisperKey('')
-                            toast('success', t('Kunci API Whisper disimpan.'))
-                          },
-                          (e) => toast('error', errorText(e))
-                        )
-                      }
-                    >
-                      {t('Simpan kunci Whisper')}
-                    </button>
-                    {whisperKey?.configured && (
-                      <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearWhisperKey().then(setWhisperKey)}>
-                        {t('Hapus kunci Whisper')}
+              {alignProvider === 'qua' ? (
+                <>
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="aligner-url">
+                      {t('URL Server QUA')}
+                    </label>
+                    <div className="exp-folder-row">
+                      <span className="qr-field exp-folder">
+                        <input
+                          id="aligner-url"
+                          defaultValue={s.alignerUrl || DEFAULT_ALIGNER_URL}
+                          key={s.alignerUrl || DEFAULT_ALIGNER_URL}
+                          placeholder={DEFAULT_ALIGNER_URL}
+                          onBlur={(e) => void set({ alignerUrl: e.target.value.trim() || DEFAULT_ALIGNER_URL })}
+                        />
+                      </span>
+                      <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void set({ alignerUrl: DEFAULT_ALIGNER_URL })}>
+                        {t('Bawaan')}
                       </button>
-                    )}
+                    </div>
+                    <span className="qr-help">{t('Ganti dengan URL Space duplikat Hugging Face atau server lokal Anda jika layanan publik sedang penuh atau tidak aktif.')}</span>
                   </div>
-                </div>
-              </div>
+
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="hf-token">
+                      {t('Token Hugging Face (opsional)')} {hfToken?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: hfToken.preview ?? '' })}</span>}
+                    </label>
+                    <span className="qr-field">
+                      <input id="hf-token" type="password" value={newHfToken} placeholder={t('hf_... (opsional untuk Space privat)')} onChange={(e) => setNewHfToken(e.target.value)} />
+                    </span>
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="qr-btn qr-btn--secondary qr-btn--sm"
+                        disabled={!newHfToken.trim()}
+                        onClick={() =>
+                          void window.api.settings.setAlignerToken(newHfToken).then(
+                            (k) => {
+                              setHfToken(k)
+                              setNewHfToken('')
+                              toast('success', t('Token Hugging Face disimpan.'))
+                            },
+                            (e) => toast('error', errorText(e))
+                          )
+                        }
+                      >
+                        {t('Simpan token')}
+                      </button>
+                      {hfToken?.configured && (
+                        <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearAlignerToken().then(setHfToken)}>
+                          {t('Hapus token')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="qr-help">{t('Teks Arab tetap diambil utuh dari quran.db. Whisper hanya menghasilkan waktu kata yang dicocokkan secara lokal.')}</span>
+                  <div className="card-actions">
+                    {WHISPER_PRESETS.map((p) => (
+                      <button
+                        key={p.url}
+                        type="button"
+                        className="qr-btn qr-btn--secondary qr-btn--sm"
+                        aria-pressed={(s.whisperBaseUrl ?? '').replace(/\/+$/, '') === p.url}
+                        onClick={() => void set({ whisperBaseUrl: p.url, whisperModel: p.model })}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="whisper-url">
+                      {t('Alamat API Whisper')}
+                    </label>
+                    <span className="qr-field">
+                      <input
+                        id="whisper-url"
+                        defaultValue={s.whisperBaseUrl ?? ''}
+                        key={s.whisperBaseUrl ?? ''}
+                        placeholder={t('Kosongkan untuk memakai Alamat API di Layanan AI')}
+                        onBlur={(e) => void set({ whisperBaseUrl: e.target.value.trim() })}
+                      />
+                    </span>
+                  </div>
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="whisper-model">
+                      {t('Model Whisper')}
+                    </label>
+                    <span className="qr-field">
+                      <input
+                        id="whisper-model"
+                        defaultValue={s.whisperModel || 'whisper-large-v3-turbo'}
+                        key={s.whisperModel || 'whisper-large-v3-turbo'}
+                        onBlur={(e) => void set({ whisperModel: e.target.value.trim() || 'whisper-large-v3-turbo' })}
+                      />
+                    </span>
+                  </div>
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="whisper-key">
+                      {t('Kunci API Whisper (opsional)')} {whisperKey?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: whisperKey.preview ?? '' })}</span>}
+                    </label>
+                    <span className="qr-field">
+                      <input id="whisper-key" type="password" value={newWhisperKey} placeholder={t('Kosongkan untuk memakai Kunci AI di bawah')} onChange={(e) => setNewWhisperKey(e.target.value)} />
+                    </span>
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="qr-btn qr-btn--secondary qr-btn--sm"
+                        disabled={!newWhisperKey.trim()}
+                        onClick={() =>
+                          void window.api.settings.setWhisperKey(newWhisperKey).then(
+                            (k) => {
+                              setWhisperKey(k)
+                              setNewWhisperKey('')
+                              toast('success', t('Kunci API Whisper disimpan.'))
+                            },
+                            (e) => toast('error', errorText(e))
+                          )
+                        }
+                      >
+                        {t('Simpan kunci Whisper')}
+                      </button>
+                      {whisperKey?.configured && (
+                        <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearWhisperKey().then(setWhisperKey)}>
+                          {t('Hapus kunci Whisper')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </Section>
 
-            <Section id="ai" title={t('Layanan AI')} lead={t('Dipakai untuk AI trim terjemahan dan teks publikasi.')}>
-              <div className="field-row">
-                <span className="lbl">{t('Penyedia')}</span>
-                <Segmented
-                  ariaLabel={t('Penyedia AI')}
-                  value={s.aiProvider}
-                  onChange={(aiProvider) => void set({ aiProvider })}
-                  options={[
-                    { value: 'api', label: t('API (kunci sendiri)') },
-                    { value: 'cli', label: t('AI CLI di komputer') }
-                  ]}
-                />
-              </div>
+            <Section
+              id="ai"
+              title={t('Layanan AI')}
+              badge={s.aiProvider === 'cli' ? 'AI CLI' : key?.configured ? t('API siap') : 'API'}
+              badgeTone={s.aiProvider === 'api' && key?.configured ? 'success' : 'accent'}
+              lead={t('Dipakai untuk AI trim terjemahan dan teks publikasi.')}
+            >
+              <SelectField
+                id="st-ai-prov"
+                label={t('Penyedia')}
+                value={s.aiProvider}
+                options={[
+                  { value: 'api', label: t('API (kunci sendiri)') },
+                  { value: 'cli', label: t('AI CLI di komputer') }
+                ]}
+                onChange={(aiProvider) => void set({ aiProvider })}
+              />
 
-              {s.aiProvider === 'cli' && (
+              {s.aiProvider === 'cli' ? (
                 <>
                   <span className="qr-help">
                     {t(
@@ -452,95 +583,29 @@ export function Settings() {
                     </button>
                   </div>
                 </>
-              )}
-
-              {(s.aiProvider === 'api' || s.imageProvider === 'openai') && (
-                <>
-                  <span className="qr-help">
-                    {s.aiProvider === 'api'
-                      ? t('Semua layanan yang kompatibel dengan API OpenAI bisa dipakai. Kunci disimpan terenkripsi di Keychain.')
-                      : t('Alamat dan kunci API ini dipakai pembuat gambar "API kompatibel OpenAI" di bawah. Kunci disimpan terenkripsi di Keychain.')}
-                  </span>
-                  <div className="card-actions">
-                    {AI_PRESETS.map((p) => (
-                      <button key={p.url} type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void set({ aiBaseUrl: p.url, aiModel: p.model })}>
-                        {t(p.label)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="qr-fieldset">
-                    <label className="qr-label" htmlFor="ai-url">
-                      {t('Alamat API')}
-                    </label>
-                    <span className="qr-field">
-                      <input id="ai-url" defaultValue={s.aiBaseUrl} key={s.aiBaseUrl} onBlur={(e) => void set({ aiBaseUrl: e.target.value.trim() })} />
-                    </span>
-                  </div>
-                  {s.aiProvider === 'api' && (
-                    <div className="qr-fieldset">
-                      <label className="qr-label" htmlFor="ai-model">
-                        {t('Model')}
-                      </label>
-                      <span className="qr-field">
-                        <input id="ai-model" defaultValue={s.aiModel} key={s.aiModel} onBlur={(e) => void set({ aiModel: e.target.value.trim() })} />
-                      </span>
-                    </div>
-                  )}
-                  <div className="qr-fieldset">
-                    <label className="qr-label" htmlFor="ai-key">
-                      {t('Kunci API')} {key?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: key.preview ?? '' })}</span>}
-                    </label>
-                    <span className="qr-field">
-                      <input id="ai-key" type="password" value={newKey} placeholder={t('Tempel kunci baru')} onChange={(e) => setNewKey(e.target.value)} />
-                    </span>
-                  </div>
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="qr-btn qr-btn--primary qr-btn--sm"
-                      disabled={!newKey.trim()}
-                      onClick={() =>
-                        void window.api.settings.setAiKey(newKey).then(
-                          (k) => {
-                            setKey(k)
-                            setNewKey('')
-                            toast('success', t('Kunci AI disimpan.'))
-                          },
-                          (e) => toast('error', errorText(e))
-                        )
-                      }
-                    >
-                      {t('Simpan kunci')}
-                    </button>
-                    {key?.configured && (
-                      <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearAiKey().then(setKey)}>
-                        {t('Hapus kunci')}
-                      </button>
-                    )}
-                    {s.aiProvider === 'api' && (
-                      <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" disabled={testing} onClick={runTest}>
-                        {testing ? t('Menguji…') : t('Uji koneksi')}
-                      </button>
-                    )}
-                  </div>
-                </>
+              ) : (
+                renderApiFields(true)
               )}
             </Section>
 
-            <Section id="image" title={t('Pembuat gambar')} lead={t('Untuk latar yang dibuat AI di Editor.')}>
-              <div className="field-row">
-                <span className="lbl">{t('Penyedia')}</span>
-                <Segmented
-                  ariaLabel={t('Pembuat gambar')}
-                  value={s.imageProvider}
-                  onChange={(imageProvider) => void set({ imageProvider })}
-                  options={[
-                    { value: 'pollinations', label: t('Pollinations (gratis)') },
-                    { value: 'openai', label: t('API kompatibel OpenAI') },
-                    { value: 'cli', label: t('AI CLI') }
-                  ]}
-                />
-              </div>
+            <Section
+              id="image"
+              title={t('Pembuat gambar')}
+              badge={s.imageProvider === 'pollinations' ? 'Pollinations' : s.imageProvider === 'openai' ? 'API' : 'AI CLI'}
+              badgeTone="accent"
+              lead={t('Untuk latar yang dibuat AI di Editor.')}
+            >
+              <SelectField
+                id="st-img-prov"
+                label={t('Penyedia')}
+                value={s.imageProvider}
+                options={[
+                  { value: 'pollinations', label: t('Pollinations (gratis)') },
+                  { value: 'openai', label: t('API kompatibel OpenAI') },
+                  { value: 'cli', label: t('AI CLI') }
+                ]}
+                onChange={(imageProvider) => void set({ imageProvider })}
+              />
 
               {s.imageProvider === 'pollinations' && (
                 <span className="qr-help">
@@ -551,19 +616,22 @@ export function Settings() {
               )}
 
               {s.imageProvider === 'openai' && (
-                <div className="qr-fieldset">
-                  <label className="qr-label" htmlFor="image-model">
-                    {t('Model gambar')}
-                  </label>
-                  <span className="qr-field">
-                    <input id="image-model" defaultValue={s.imageModel} key={s.imageModel} placeholder="gpt-image-1" onBlur={(e) => void set({ imageModel: e.target.value.trim() })} />
-                  </span>
-                  <span className="qr-help">
-                    {t(
-                      'Memakai alamat API dan kunci dari bagian Layanan AI di atas, lewat /images/generations. Nama model bergantung pada layanan (misalnya gpt-image-1 atau dall-e-3). Setiap gambar ditagih penyedia.'
-                    )}
-                  </span>
-                </div>
+                <>
+                  <div className="qr-fieldset">
+                    <label className="qr-label" htmlFor="image-model">
+                      {t('Model gambar')}
+                    </label>
+                    <span className="qr-field">
+                      <input id="image-model" defaultValue={s.imageModel} key={s.imageModel} placeholder="gpt-image-1" onBlur={(e) => void set({ imageModel: e.target.value.trim() })} />
+                    </span>
+                    <span className="qr-help">
+                      {t(
+                        'Memakai alamat API dan kunci dari bagian Layanan AI di atas, lewat /images/generations. Nama model bergantung pada layanan (misalnya gpt-image-1 atau dall-e-3). Setiap gambar ditagih penyedia.'
+                      )}
+                    </span>
+                  </div>
+                  {s.aiProvider !== 'api' && renderApiFields(false)}
+                </>
               )}
 
               {s.imageProvider === 'cli' && (
@@ -619,7 +687,7 @@ export function Settings() {
               <span className="qr-help">{t('Donasi bersifat sukarela dan tidak membuka fitur apa pun. Semua fitur tetap bisa dipakai tanpa donasi.')}</span>
             </Section>
 
-            <Section id="about" title={t('Tentang')}>
+            <Section id="about" title={t('Tentang')} badge={`v${version}`}>
               <span>{t('Quran Render {version}. Lisensi MIT.', { version })}</span>
               <span className="qr-help">
                 {t(

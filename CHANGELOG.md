@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0
+
+- **Konsistensi warna brand ungu (Nila) untuk seluruh penanda aktif:** kontrol `Segmented` terpilih, tombol preset aktif (`aria-pressed="true"`), item overlay terpilih, dan navigasi rail kini seragam memakai latar `--accent-subtle` dan teks `--accent` sesuai rel Editor.
+- **Pemilih Font & Kaligrafi Basmalah 1 kolom dengan pratinjau langsung:**
+  - **Gaya Basmalah** menjadi dropdown; saat memilih **Kaligrafi**, pemilih nomor `1–122` tampil sebagai dropdown **1 kolom (satu per baris)** yang lega beserta slider **Ukuran Basmalah** khusus (`basmalahSize`).
+  - Dropdown **Huruf Arab**, **Gaya nama surah**, dan **Huruf terjemahan** kini menampilkan pratinjau langsung memakai font aslinya.
+- **Panel Gaya accordion & kolom kondisional ketat:** setiap seksi di `StylePanel` dapat dilipat/dibuka (`.qr-group`) lengkap dengan ringkasan status di judulnya; kolom yang tidak aktif otomatis disembunyikan (Terjemahan, Sorotan kata, Kotak latar, Bingkai, Basmalah, Nama surah).
+- **Menu Overlay terkelompok:** tombol tambah overlay digabung ke dropdown **Tambah overlay** berkategori (*Dasar*, *Info & audio*, *Siaran & interaktif*).
+- **Pengaturan lebih bersih dengan dropdown & kondisional ketat:** `Bahasa`, `Tema`, `Teks Arab`, `Penyelaras AI`, `Layanan AI`, dan `Pembuat gambar` kini memakai dropdown; tiap seksi menampilkan badge status aktif; kolom layanan yang tidak dipilih tidak ditampilkan.
+- **Dialog Ekspor ringkas saat Mode Streaming YouTube aktif:** menyembunyikan tombol Resolusi/FPS yang terkunci dan menggantinya dengan ringkasan `1080p penuh · 30 fps · Keyframe tepat 2 detik (60 frame) · Audio 48 kHz`.
+
 ## 0.16.0
 
 - **Header kanan proyek lebih ringkas:** tombol `Repurpose`, `Thumbnail`, dan `Publikasi` kini dikelompokkan dalam dropdown **Alat** di header proyek, dan pil status render memakai mode ringkas (`compact`) agar header tetap lega meski ada antrean render batch.

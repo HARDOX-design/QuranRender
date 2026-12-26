@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { msg, t } from '@shared/i18n'
 import { CTA_DEFAULT_TEXT, LIVE_DEFAULT_TEXT, ctaDefaultText } from '@shared/overlay'
 import { PROMPT_DEFAULTS, PROMPT_MIN_SHOW_MS } from '@shared/subscribe'
@@ -173,7 +173,25 @@ function OverlayForm({ o, durationMs }: { o: Overlay; durationMs: number }) {
 export function OverlayPanel({ selectedId, onSelect, durationMs }: { selectedId: string | null; onSelect: (id: string | null) => void; durationMs: number }) {
   const project = useProject((s) => s.project!)
   const assets = useProject((s) => s.assets)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const sel = project.overlays.find((o) => o.id === selectedId) ?? null
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointer = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [menuOpen])
 
   const safe = SAFE_AREA[project.aspect]
   const layout = LABEL_LAYOUT[project.aspect]
@@ -181,8 +199,10 @@ export function OverlayPanel({ selectedId, onSelect, durationMs }: { selectedId:
     const full: Overlay = { ...o, id: crypto.randomUUID(), ...window }
     useProject.getState().update({ overlays: [...project.overlays, full] })
     onSelect(full.id)
+    setMenuOpen(false)
   }
   const addImage = async () => {
+    setMenuOpen(false)
     try {
       const a = await window.api.sources.importMedia(project.id, 'image')
       if (a) add({ kind: 'image', text: '', assetId: a.id, x: 0.5, y: 0.12, size: 0.2, color: '#FFFFFF', opacity: 1 })
@@ -235,51 +255,74 @@ export function OverlayPanel({ selectedId, onSelect, durationMs }: { selectedId:
   return (
     <div className="ed-panel-body">
       <Section title={t('Overlay')}>
-        <div className="card-actions">
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => add({ kind: 'text', text: 'Teks', assetId: null, x: 0.5, y: 0.12, size: 0.05, color: '#FFFFFF', opacity: 1 })}>
-            <Icon name="type" size="sm" />
-            {t('Tambah teks')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void addImage()}>
-            <Icon name="image" size="sm" />
-            {t('Tambah gambar')}
-          </button>
-        </div>
-        <div className="card-actions">
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addQari}>
-            <Icon name="layout-template" size="sm" />
-            {t('Nama qari')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addProgress}>
-            <Icon name="step-forward" size="sm" />
-            {t('Kemajuan')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addCta}>
-            <Icon name="star" size="sm" />
-            {t('Ajakan')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addVisualizer}>
-            <Icon name="audio-waveform" size="sm" />
-            {t('Gelombang suara')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => addPrompt('subscribe')}>
-            <Icon name="bell" size="sm" />
-            Subscribe
-          </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => addPrompt('follow')}>
+        <div className="ov-menu" ref={menuRef}>
+          <button
+            type="button"
+            className="qr-btn qr-btn--primary qr-btn--sm ov-menu__btn"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
             <Icon name="plus" size="sm" />
-            Follow
+            <span>{t('Tambah overlay')}</span>
+            <Icon name="chevron-down" size="sm" />
           </button>
-          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addLive}>
-            <Icon name="radio" size="sm" />
-            {t('Live Stream')}
-          </button>
+          {menuOpen && (
+            <div className="ov-menu__pop" role="menu" aria-label={t('Jenis overlay')}>
+              <span className="ov-menu__lbl">{t('Dasar')}</span>
+              <button
+                type="button"
+                role="menuitem"
+                className="ov-menu__item"
+                onClick={() => add({ kind: 'text', text: 'Teks', assetId: null, x: 0.5, y: 0.12, size: 0.05, color: '#FFFFFF', opacity: 1 })}
+              >
+                <Icon name="type" size="sm" />
+                <span>{t('Teks')}</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={() => void addImage()}>
+                <Icon name="image" size="sm" />
+                <span>{t('Gambar / Logo')}</span>
+              </button>
+              <span className="ov-menu__sep" aria-hidden="true" />
+              <span className="ov-menu__lbl">{t('Info & audio')}</span>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={addQari}>
+                <Icon name="layout-template" size="sm" />
+                <span>{t('Nama qari')}</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={addProgress}>
+                <Icon name="step-forward" size="sm" />
+                <span>{t('Kemajuan')}</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={addVisualizer}>
+                <Icon name="audio-waveform" size="sm" />
+                <span>{t('Gelombang suara')}</span>
+              </button>
+              <span className="ov-menu__sep" aria-hidden="true" />
+              <span className="ov-menu__lbl">{t('Siaran & interaktif')}</span>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={addLive}>
+                <Icon name="radio" size="sm" />
+                <span>{t('Live Stream')}</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={addCta}>
+                <Icon name="star" size="sm" />
+                <span>{t('Ajakan')}</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={() => addPrompt('subscribe')}>
+                <Icon name="bell" size="sm" />
+                <span>Subscribe</span>
+              </button>
+              <button type="button" role="menuitem" className="ov-menu__item" onClick={() => addPrompt('follow')}>
+                <Icon name="plus" size="sm" />
+                <span>Follow</span>
+              </button>
+            </div>
+          )}
         </div>
         {project.overlays.length === 0 && <p className="pn-note">{t('Belum ada overlay. Gunakan untuk logo, nama channel, atau tulisan singkat.')}</p>}
         <ul className="ed-order">
           {project.overlays.map((o) => (
             <li key={o.id} className="ed-row">
-              <button type="button" className={o.id === selectedId ? 'qr-btn qr-btn--secondary qr-btn--sm ed-row__name' : 'qr-btn qr-btn--ghost qr-btn--sm ed-row__name'} aria-pressed={o.id === selectedId} onClick={() => onSelect(o.id)}>
+              <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm ed-row__name" aria-pressed={o.id === selectedId} onClick={() => onSelect(o.id)}>
                 {overlayName(o, o.assetId ? assets[o.assetId]?.name : undefined)}
               </button>
               <button type="button" className="qr-btn qr-btn--ghost qr-btn--icon qr-btn--sm" aria-label={t('Hapus overlay {name}', { name: overlayName(o, o.assetId ? assets[o.assetId]?.name : undefined) })} onClick={() => remove(o.id)}>

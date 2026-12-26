@@ -218,33 +218,44 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               }}
             />
           </div>
-          <span className="qr-help">
-            {t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame) agar aman untuk siaran langsung YouTube.')}
-          </span>
+          {streaming ? (
+            <div className="exp-stream-box">
+              <Icon name="radio" size="sm" />
+              <span>{t('1080p penuh · 30 fps · Keyframe tepat 2 detik (60 frame) · Audio 48 kHz')}</span>
+            </div>
+          ) : (
+            <span className="qr-help">
+              {t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame) agar aman untuk siaran langsung YouTube.')}
+            </span>
+          )}
         </div>
-        <div className="qr-fieldset">
-          <span className="qr-label" id={ids.res}>
-            {t('Resolusi')}
-          </span>
-          <Segmented<`${Height}`>
-            labelledBy={ids.res}
-            value={`${effHeight}`}
-            onChange={(v) => setHeight(Number(v) as Height)}
-            options={HEIGHTS.map((h) => ({ ...h, disabled: busy || streaming }))}
-          />
-        </div>
-        <div className="qr-fieldset">
-          <span className="qr-label" id={ids.fps}>
-            {t('Frame per detik')}
-          </span>
-          <Segmented<`${Fps}`>
-            labelledBy={ids.fps}
-            value={`${effFps}`}
-            onChange={(v) => setFps(Number(v) as Fps)}
-            options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f} fps`, disabled: busy || streaming }))}
-          />
-          <span className="qr-help">{t('Lebih sedikit bingkai membuat render lebih cepat; sorotan kata jadi kurang halus. 24 fps umum untuk video tilawah.')}</span>
-        </div>
+        {!streaming && (
+          <>
+            <div className="qr-fieldset">
+              <span className="qr-label" id={ids.res}>
+                {t('Resolusi')}
+              </span>
+              <Segmented<`${Height}`>
+                labelledBy={ids.res}
+                value={`${effHeight}`}
+                onChange={(v) => setHeight(Number(v) as Height)}
+                options={HEIGHTS.map((h) => ({ ...h, disabled: busy }))}
+              />
+            </div>
+            <div className="qr-fieldset">
+              <span className="qr-label" id={ids.fps}>
+                {t('Frame per detik')}
+              </span>
+              <Segmented<`${Fps}`>
+                labelledBy={ids.fps}
+                value={`${effFps}`}
+                onChange={(v) => setFps(Number(v) as Fps)}
+                options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f} fps`, disabled: busy }))}
+              />
+              <span className="qr-help">{t('Lebih sedikit bingkai membuat render lebih cepat; sorotan kata jadi kurang halus. 24 fps umum untuk video tilawah.')}</span>
+            </div>
+          </>
+        )}
         <div className="qr-fieldset">
           <span className="qr-label" id={ids.enc}>
             {t('Akselerasi encoder')}

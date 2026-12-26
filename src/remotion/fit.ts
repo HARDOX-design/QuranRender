@@ -79,8 +79,20 @@ export function computeSegmentFit(p: Pick<VideoProps, 'project' | 'verses' | 'su
   const regionBottom = height * (1 - safe.bottom) - (style.showReciter && project.reciter.trim() ? unit * 0.06 + unit * 0.03 : 0)
   const maxH = regionBottom - regionTop - (boxed || banded ? boxPad * 2 : 0)
 
+  const arabicSize =
+    basmalahCalligraphy !== null
+      ? (style.basmalahSize ?? Math.max(style.arabicSize * 1.15, 0.11)) * unit
+      : style.arabicSize * unit
   const blocks: Block[] = [
-    { runs: words.map((w) => ({ text: w.text, family: arFamily })), size: style.arabicSize * unit, lineHeight: AR_LINE, minLineHeight: AR_LINE_MIN, pad: basmalahCalligraphy ? 0 : 0.14, minScale: ARABIC_MIN_SCALE, order: 1 }
+    {
+      runs: words.map((w) => ({ text: w.text, family: arFamily })),
+      size: arabicSize,
+      lineHeight: basmalahCalligraphy !== null ? 1.5 : AR_LINE,
+      minLineHeight: basmalahCalligraphy !== null ? 1.3 : AR_LINE_MIN,
+      pad: basmalahCalligraphy ? 0 : 0.14,
+      minScale: ARABIC_MIN_SCALE,
+      order: 1
+    }
   ]
   const gaps = [0]
   const trSize = style.translationSize * unit

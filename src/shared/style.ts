@@ -44,6 +44,8 @@ export interface StyleSettings {
   basmalahStyle?: BasmalahStyle
   /** Calligraphic glyph index (1..122) in Basmalah-1-to-122.ttf when `basmalahStyle === 'calligraphy'`. */
   basmalahGlyph?: number
+  /** Size of calligraphic Basmalah as a fraction of the canvas short side. */
+  basmalahSize?: number
   /** Draw an ornate Arabic ayah-end marker (e.g. ۝١ or QPC end glyph) at the end of a complete ayah. */
   showArabicAyahNumber?: boolean
   showReciter: boolean
@@ -112,6 +114,7 @@ export const DEFAULT_STYLE: StyleSettings = {
   surahNameSize: 0.055,
   basmalahStyle: 'text',
   basmalahGlyph: 1,
+  basmalahSize: 0.11,
   showArabicAyahNumber: false,
   showReciter: false,
   showReference: true,

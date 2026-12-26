@@ -1,9 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { msg, t } from '@shared/i18n'
 import { PRESETS, type Preset } from '@shared/presets'
 import { SEPARATOR_MIN_WIDTH } from '@shared/separator'
 import {
-  BASMALAH_GLYPH_MAX,
   DEFAULT_STYLE,
   TRANSLATION_FONTS,
   type ArabicFont,
@@ -12,11 +11,12 @@ import {
   type SurahNameStyle,
   type TranslationFont
 } from '@shared/style'
-import { ensureFonts, FAMILY } from '@video/fonts'
+import { FAMILY, TRANSLATION_FONT_META, type FontSpec } from '@video/fonts'
 import { LookThumb } from '../../../components/LookThumb'
-import { Segmented } from '../../../components/ui'
+import { Icon, Segmented } from '../../../components/ui'
 import { useProject } from '../../../store/project'
-import { ColorRow, Section, SelectRow, setStyle, Slider, SwitchRow } from './controls'
+import { ColorRow, SelectRow, setStyle, Slider, SwitchRow } from './controls'
+import { BasmalahGlyphSelect, FontPreviewSelect, type FontOption } from './FontPicker'
 
 const HIGHLIGHTS: { value: StyleSettings['highlight']; label: string }[] = [
   { value: 'none', label: msg('Tanpa sorotan') },
@@ -26,90 +26,68 @@ const HIGHLIGHTS: { value: StyleSettings['highlight']; label: string }[] = [
   { value: 'box', label: msg('Kotak') }
 ]
 
-const ARABIC_FONT_OPTIONS: { value: ArabicFont; label: string }[] = [
-  { value: 'auto', label: msg('Otomatis (sesuai naskah)') },
-  { value: 'lpmq', label: 'LPMQ Isep Misbah' },
-  { value: 'hafs', label: 'KFGQPC Hafs' },
-  { value: 'scheherazade', label: 'Scheherazade New' },
-  { value: 'amiri', label: 'Amiri' }
+const ARABIC_SAMPLE = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ'
+const TRANSLATION_SAMPLE = 'Dengan nama Allah Yang Maha Pengasih'
+
+const ARABIC_FONT_OPTIONS: FontOption<ArabicFont>[] = [
+  { value: 'auto', label: msg('Otomatis (sesuai naskah)'), sample: ARABIC_SAMPLE, dir: 'rtl', fontFamily: FAMILY.lpmq },
+  { value: 'lpmq', label: 'LPMQ Isep Misbah', meta: 'Kemenag', sample: ARABIC_SAMPLE, dir: 'rtl', fontFamily: FAMILY.lpmq },
+  { value: 'hafs', label: 'KFGQPC Hafs', meta: 'Uthmani', sample: ARABIC_SAMPLE, dir: 'rtl', fontFamily: FAMILY.hafs },
+  { value: 'scheherazade', label: 'Scheherazade New', meta: 'OFL', sample: ARABIC_SAMPLE, dir: 'rtl', fontFamily: FAMILY.scheherazade },
+  { value: 'amiri', label: 'Amiri', meta: 'OFL', sample: ARABIC_SAMPLE, dir: 'rtl', fontFamily: FAMILY.amiri }
 ]
 
-const SURAH_STYLE_OPTIONS: { value: SurahNameStyle; label: string }[] = [
-  { value: 'amiri', label: msg('Klasik (Amiri)') },
-  { value: 'calligraphy', label: msg('Kaligrafi Surah') },
-  { value: 'ruqaa', label: msg('Khat Ruqaa') },
-  { value: 'kufi', label: msg('Khat Kufi') }
+const ARABIC_PRELOAD: FontSpec[] = [
+  { family: FAMILY.lpmq, file: 'LPMQ.ttf' },
+  { family: FAMILY.hafs, file: 'Hafs.ttf' },
+  { family: FAMILY.scheherazade, file: 'ScheherazadeNew-Regular.ttf' },
+  { family: FAMILY.amiri, file: 'Amiri-Regular.ttf', weight: '400' }
 ]
 
-const TRANSLATION_FONT_LABEL: Record<TranslationFont, string> = {
-  Inter: 'Inter (sans)',
-  'Plus Jakarta Sans': 'Plus Jakarta Sans (sans)',
-  Poppins: 'Poppins (sans)',
-  Nunito: 'Nunito (sans)',
-  Amiri: 'Amiri (serif)',
-  Lora: 'Lora (serif)',
-  Merriweather: 'Merriweather (serif)',
-  'Playfair Display': 'Playfair Display (serif)'
+const SURAH_STYLE_OPTIONS: FontOption<SurahNameStyle>[] = [
+  { value: 'amiri', label: msg('Klasik (Amiri)'), sample: 'سورة الفاتحة', dir: 'rtl', fontFamily: FAMILY.amiri, fontWeight: 700 },
+  { value: 'calligraphy', label: msg('Kaligrafi Surah'), sample: '001', dir: 'ltr', fontFamily: FAMILY.surahs, fontFeatureSettings: '"liga" 1, "rlig" 1' },
+  { value: 'ruqaa', label: msg('Khat Ruqaa'), sample: 'سورة الفاتحة', dir: 'rtl', fontFamily: FAMILY.ruqaa, fontWeight: 700 },
+  { value: 'kufi', label: msg('Khat Kufi'), sample: 'سورة الفاتحة', dir: 'rtl', fontFamily: FAMILY.kufi, fontWeight: 700 }
+]
+
+const SURAH_PRELOAD: FontSpec[] = [
+  { family: FAMILY.amiri, file: 'Amiri-Bold.ttf', weight: '700' },
+  { family: FAMILY.surahs, file: 'Surahs.ttf' },
+  { family: FAMILY.ruqaa, file: 'ArefRuqaa-Bold.ttf', weight: '700' },
+  { family: FAMILY.kufi, file: 'ReemKufi-Variable.ttf', weight: '400 700' }
+]
+
+const TRANSLATION_META: Record<TranslationFont, string> = {
+  Inter: 'sans',
+  'Plus Jakarta Sans': 'sans',
+  Poppins: 'sans',
+  Nunito: 'sans',
+  Amiri: 'serif',
+  Lora: 'serif',
+  Merriweather: 'serif',
+  'Playfair Display': 'serif'
 }
 
-const BASMALAH_INDICES = Array.from({ length: BASMALAH_GLYPH_MAX }, (_, i) => i + 1)
+const TRANSLATION_PRELOAD: FontSpec[] = [
+  { family: FAMILY.inter, file: 'Inter-Variable.ttf', weight: '100 900' },
+  { family: FAMILY.amiri, file: 'Amiri-Regular.ttf', weight: '400' },
+  ...TRANSLATION_FONTS.flatMap((f) => {
+    const m = TRANSLATION_FONT_META[f]
+    return m?.file ? [{ family: m.family, file: m.file, weight: m.weight }] : []
+  })
+]
 
-function BasmalahPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const [ready, setReady] = useState(false)
-  const numId = useId()
-  useEffect(() => {
-    let live = true
-    void ensureFonts('studio://fonts/', [{ family: FAMILY.basmalah, file: 'Basmalah-1-to-122.ttf' }]).then(
-      () => live && setReady(true),
-      () => undefined
-    )
-    return () => {
-      live = false
-    }
-  }, [])
+function AccordionSection({ title, meta, defaultOpen = false, children }: { title: string; meta?: string; defaultOpen?: boolean; children: ReactNode }) {
   return (
-    <div className="stack">
-      <div className="ed-row">
-        <label className="ed-row__lbl" htmlFor={numId}>
-          {t('Gaya nomor')}
-        </label>
-        <span className="qr-field">
-          <input
-            id={numId}
-            type="number"
-            min={1}
-            max={BASMALAH_GLYPH_MAX}
-            value={value}
-            onChange={(e) => {
-              const n = Math.min(BASMALAH_GLYPH_MAX, Math.max(1, Math.round(Number(e.target.value) || 1)))
-              onChange(n)
-            }}
-          />
-        </span>
-      </div>
-      <div className="basmalah-grid" role="listbox" aria-label={t('Pilih kaligrafi Basmalah')}>
-        {BASMALAH_INDICES.map((idx) => (
-          <button
-            key={idx}
-            type="button"
-            role="option"
-            aria-selected={idx === value}
-            className={idx === value ? 'basmalah-cell is-selected' : 'basmalah-cell'}
-            title={`#${idx}`}
-            onClick={() => onChange(idx)}
-          >
-            <span
-              dir="ltr"
-              className="basmalah-cell__glyph"
-              style={ready ? { fontFamily: `"${FAMILY.basmalah}"`, fontFeatureSettings: '"liga" 1' } : undefined}
-            >
-              {ready ? String(idx) : '…'}
-            </span>
-            <small>{idx}</small>
-          </button>
-        ))}
-      </div>
-    </div>
+    <details className="qr-group ed-group" open={defaultOpen}>
+      <summary>
+        <Icon name="chevron-down" size="sm" />
+        <span className="ed-group__title">{title}</span>
+        {meta && <span className="ed-group__meta">{meta}</span>}
+      </summary>
+      <div className="ed-group__body">{children}</div>
+    </details>
   )
 }
 
@@ -128,6 +106,7 @@ function applyPreset(p: Preset): void {
     surahNameSize: cur.style.surahNameSize ?? DEFAULT_STYLE.surahNameSize,
     basmalahStyle: cur.style.basmalahStyle ?? DEFAULT_STYLE.basmalahStyle,
     basmalahGlyph: cur.style.basmalahGlyph ?? DEFAULT_STYLE.basmalahGlyph,
+    basmalahSize: cur.style.basmalahSize ?? DEFAULT_STYLE.basmalahSize,
     showArabicAyahNumber: cur.style.showArabicAyahNumber ?? DEFAULT_STYLE.showArabicAyahNumber
   }
   useProject.getState().update({ style: { ...p.style, ...keep }, background: { ...cur.background, color, dim, blur } })
@@ -138,9 +117,54 @@ export function StylePanel() {
   const script = useProject((s) => s.project!.script)
   const isDua = useProject((s) => !!s.project?.dua)
   const basmalahStyle = style.basmalahStyle ?? 'text'
+  const activePreset = PRESETS.find((p) => p.id === style.presetId)
+  const activeHighlight = HIGHLIGHTS.find((h) => h.value === style.highlight)
+  const activeArabicFont = ARABIC_FONT_OPTIONS.find((o) => o.value === (style.arabicFont ?? 'auto'))
+  const hasBox = style.boxOpacity > 0
+
+  const translationOptions = useMemo<FontOption<TranslationFont>[]>(
+    () =>
+      TRANSLATION_FONTS.map((f) => ({
+        value: f,
+        label: f,
+        meta: TRANSLATION_META[f],
+        sample: TRANSLATION_SAMPLE,
+        dir: 'ltr',
+        fontFamily: TRANSLATION_FONT_META[f].family
+      })),
+    []
+  )
+
+  const arabicOptions = useMemo(
+    () => ARABIC_FONT_OPTIONS.map((o) => (o.value === 'auto' ? { ...o, label: t(o.label) } : o)),
+    []
+  )
+
+  const surahOptions = useMemo(
+    () => SURAH_STYLE_OPTIONS.map((o) => ({ ...o, label: t(o.label) })),
+    []
+  )
+
+  const boxMeta =
+    hasBox && style.frame
+      ? `${style.boxStyle === 'band' ? t('Pita') : t('Kartu')} · ${t('Bingkai')}`
+      : hasBox
+        ? style.boxStyle === 'band'
+          ? t('Pita')
+          : t('Kartu')
+        : style.frame
+          ? t('Bingkai')
+          : t('Nonaktif')
+
+  const labelCount =
+    (style.showSurahName ? 1 : 0) +
+    (!isDua && style.showArabicAyahNumber ? 1 : 0) +
+    (!isDua && style.showReference ? 1 : 0) +
+    (style.showReciter ? 1 : 0)
+
   return (
-    <div className="ed-panel-body">
-      <Section title={t('Preset')}>
+    <div className="ed-panel-body ed-panel-body--flush">
+      <AccordionSection title={t('Preset')} meta={activePreset ? t(activePreset.name) : undefined} defaultOpen>
         <div className="preset-grid">
           {PRESETS.map((p) => (
             <button
@@ -156,14 +180,15 @@ export function StylePanel() {
             </button>
           ))}
         </div>
-      </Section>
+      </AccordionSection>
 
-      <Section title={t('Teks Arab')}>
+      <AccordionSection title={t('Teks Arab')} meta={script === 'qpc' ? 'QPC' : activeArabicFont ? (activeArabicFont.value === 'auto' ? t('Otomatis') : activeArabicFont.label) : undefined} defaultOpen>
         {!isDua && script !== 'qpc' && (
-          <SelectRow
+          <FontPreviewSelect
             label={t('Huruf Arab')}
             value={style.arabicFont ?? 'auto'}
-            options={ARABIC_FONT_OPTIONS.map((o) => ({ value: o.value, label: o.value === 'auto' ? t(o.label) : o.label }))}
+            options={arabicOptions}
+            preloadFonts={ARABIC_PRELOAD}
             onChange={(v) => setStyle({ arabicFont: v })}
           />
         )}
@@ -187,54 +212,75 @@ export function StylePanel() {
             ]}
           />
         </div>
-      </Section>
+      </AccordionSection>
 
       {!isDua && (
-        <Section title={t('Basmalah')}>
-          <Segmented<BasmalahStyle>
-            ariaLabel={t('Gaya Basmalah')}
+        <AccordionSection
+          title={t('Basmalah')}
+          meta={basmalahStyle === 'calligraphy' ? `${t('Kaligrafi')} #${style.basmalahGlyph ?? 1}` : t('Ikuti teks ayat')}
+        >
+          <SelectRow<BasmalahStyle>
+            label={t('Gaya Basmalah')}
             value={basmalahStyle}
-            onChange={(v) => setStyle({ basmalahStyle: v })}
             options={[
               { value: 'text', label: t('Ikuti teks ayat') },
               { value: 'calligraphy', label: t('Kaligrafi') }
             ]}
+            onChange={(v) => setStyle({ basmalahStyle: v })}
           />
           {basmalahStyle === 'calligraphy' && (
             <>
-              <BasmalahPicker value={style.basmalahGlyph ?? 1} onChange={(v) => setStyle({ basmalahGlyph: v }, 'basmalahGlyph')} />
+              <BasmalahGlyphSelect value={style.basmalahGlyph ?? 1} onChange={(v) => setStyle({ basmalahGlyph: v }, 'basmalahGlyph')} />
+              <Slider
+                label={t('Ukuran')}
+                value={style.basmalahSize ?? DEFAULT_STYLE.basmalahSize ?? 0.11}
+                min={0.05}
+                max={0.24}
+                step={0.002}
+                format={(v) => (v * 1000).toFixed(0)}
+                onChange={(v) => setStyle({ basmalahSize: v }, 'basmalahSize')}
+              />
               <p className="pn-note">{t('Berlaku untuk segmen basmalah. Mode kaligrafi tampil utuh tanpa sorotan per kata.')}</p>
             </>
           )}
-        </Section>
+        </AccordionSection>
       )}
 
-      <Section title={t('Sorotan kata')}>
+      <AccordionSection title={t('Sorotan kata')} meta={isDua || style.highlight === 'none' ? t('Nonaktif') : activeHighlight ? t(activeHighlight.label) : undefined}>
         {isDua ? (
           <p className="pn-note">{t('Sorotan per kata tidak dipakai untuk doa.')}</p>
         ) : (
           <>
             <SelectRow label={t('Gaya')} value={style.highlight} options={HIGHLIGHTS.map((h) => ({ ...h, label: t(h.label) }))} onChange={(v) => setStyle({ highlight: v })} />
-            <ColorRow label={t('Warna sorotan')} value={style.highlightColor} onChange={(v) => setStyle({ highlightColor: v }, 'highlightColor')} />
-            <Slider label={t('Kata lain')} value={style.inactiveOpacity} min={0.2} max={1} step={0.01} onChange={(v) => setStyle({ inactiveOpacity: v }, 'inactiveOpacity')} />
-            <p className="pn-note">{t('Sorotan muncul pada segmen yang memiliki waktu per kata.')}</p>
+            {style.highlight !== 'none' && (
+              <>
+                <ColorRow label={t('Warna sorotan')} value={style.highlightColor} onChange={(v) => setStyle({ highlightColor: v }, 'highlightColor')} />
+                <Slider label={t('Kata lain')} value={style.inactiveOpacity} min={0.2} max={1} step={0.01} onChange={(v) => setStyle({ inactiveOpacity: v }, 'inactiveOpacity')} />
+                <p className="pn-note">{t('Sorotan muncul pada segmen yang memiliki waktu per kata.')}</p>
+              </>
+            )}
           </>
         )}
-      </Section>
+      </AccordionSection>
 
-      <Section title={t('Terjemahan')}>
+      <AccordionSection title={t('Terjemahan')} meta={style.showTranslation ? style.translationFont : t('Nonaktif')}>
         <SwitchRow label={t('Tampilkan')} checked={style.showTranslation} onChange={(v) => setStyle({ showTranslation: v })} />
-        <SelectRow
-          label={t('Huruf')}
-          value={style.translationFont}
-          options={TRANSLATION_FONTS.map((f) => ({ value: f, label: TRANSLATION_FONT_LABEL[f] }))}
-          onChange={(v) => setStyle({ translationFont: v })}
-        />
-        <Slider label={t('Ukuran')} value={style.translationSize} min={0.015} max={0.07} step={0.001} format={(v) => (v * 1000).toFixed(0)} onChange={(v) => setStyle({ translationSize: v }, 'translationSize')} />
-        <ColorRow label={t('Warna')} value={style.translationColor} onChange={(v) => setStyle({ translationColor: v }, 'translationColor')} />
-      </Section>
+        {style.showTranslation && (
+          <>
+            <FontPreviewSelect
+              label={t('Huruf')}
+              value={style.translationFont}
+              options={translationOptions}
+              preloadFonts={TRANSLATION_PRELOAD}
+              onChange={(v) => setStyle({ translationFont: v })}
+            />
+            <Slider label={t('Ukuran')} value={style.translationSize} min={0.015} max={0.07} step={0.001} format={(v) => (v * 1000).toFixed(0)} onChange={(v) => setStyle({ translationSize: v }, 'translationSize')} />
+            <ColorRow label={t('Warna')} value={style.translationColor} onChange={(v) => setStyle({ translationColor: v }, 'translationColor')} />
+          </>
+        )}
+      </AccordionSection>
 
-      <Section title={t('Pemisah')}>
+      <AccordionSection title={t('Pemisah')} meta={(style.separator ?? DEFAULT_STYLE.separator) ? t('Aktif') : t('Nonaktif')}>
         <SwitchRow label={t('Garis pemisah')} checked={style.separator ?? DEFAULT_STYLE.separator} onChange={(v) => setStyle({ separator: v })} />
         {(style.separator ?? DEFAULT_STYLE.separator) && (
           <>
@@ -250,37 +296,55 @@ export function StylePanel() {
           </>
         )}
         <p className="pn-note">{t('Garis hias di antara ayat dan terjemahan. Ruangnya ikut dihitung dalam tata letak, jadi tidak menimpa teks; ayat yang sudah hampir penuh bisa lebih cepat mengecil atau ditandai terlalu panjang.')}</p>
-      </Section>
+      </AccordionSection>
 
-      <Section title={t('Kotak dan bingkai')}>
-        <Slider label={t('Kotak')} value={style.boxOpacity} min={0} max={1} step={0.01} format={(v) => (v === 0 ? t('Tidak ada') : `${Math.round(v * 100)}%`)} onChange={(v) => setStyle({ boxOpacity: v }, 'boxOpacity')} />
-        <ColorRow label={t('Warna kotak')} value={style.boxColor} onChange={(v) => setStyle({ boxColor: v }, 'boxColor')} />
-        <div className="ed-row ed-row--wide">
-          <span className="ed-row__lbl" id="ed-box">
-            {t('Bentuk')}
-          </span>
-          <Segmented
-            labelledBy="ed-box"
-            value={style.boxStyle}
-            onChange={(v) => setStyle({ boxStyle: v })}
-            options={[
-              { value: 'card', label: t('Kartu') },
-              { value: 'band', label: t('Pita') }
-            ]}
-          />
-        </div>
+      <AccordionSection title={t('Kotak dan bingkai')} meta={boxMeta}>
+        <SwitchRow
+          label={t('Kotak latar')}
+          checked={hasBox}
+          onChange={(on) => setStyle({ boxOpacity: on ? Math.max(0.6, style.boxOpacity || 0.6) : 0 })}
+        />
+        {hasBox && (
+          <>
+            <Slider
+              label={t('Kejelasan')}
+              value={style.boxOpacity}
+              min={0.05}
+              max={1}
+              step={0.01}
+              format={(v) => `${Math.round(v * 100)}%`}
+              onChange={(v) => setStyle({ boxOpacity: v }, 'boxOpacity')}
+            />
+            <ColorRow label={t('Warna kotak')} value={style.boxColor} onChange={(v) => setStyle({ boxColor: v }, 'boxColor')} />
+            <div className="ed-row ed-row--wide">
+              <span className="ed-row__lbl" id="ed-box">
+                {t('Bentuk')}
+              </span>
+              <Segmented
+                labelledBy="ed-box"
+                value={style.boxStyle}
+                onChange={(v) => setStyle({ boxStyle: v })}
+                options={[
+                  { value: 'card', label: t('Kartu') },
+                  { value: 'band', label: t('Pita') }
+                ]}
+              />
+            </div>
+          </>
+        )}
         <SwitchRow label={t('Bingkai')} checked={style.frame} onChange={(v) => setStyle({ frame: v })} />
-        <ColorRow label={t('Warna bingkai')} value={style.frameColor} onChange={(v) => setStyle({ frameColor: v }, 'frameColor')} />
-      </Section>
+        {style.frame && <ColorRow label={t('Warna bingkai')} value={style.frameColor} onChange={(v) => setStyle({ frameColor: v }, 'frameColor')} />}
+      </AccordionSection>
 
-      <Section title={t('Keterangan')}>
+      <AccordionSection title={t('Keterangan')} meta={labelCount > 0 ? t('{n} aktif', { n: labelCount }) : t('Nonaktif')}>
         <SwitchRow label={isDua ? t('Judul doa') : t('Nama surah')} checked={style.showSurahName} onChange={(v) => setStyle({ showSurahName: v })} />
         {!isDua && style.showSurahName && (
           <>
-            <SelectRow
+            <FontPreviewSelect
               label={t('Gaya nama')}
               value={style.surahNameStyle ?? 'amiri'}
-              options={SURAH_STYLE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+              options={surahOptions}
+              preloadFonts={SURAH_PRELOAD}
               onChange={(v) => setStyle({ surahNameStyle: v })}
             />
             <Slider
@@ -301,11 +365,11 @@ export function StylePanel() {
           </>
         )}
         <SwitchRow label={t('Nama qari')} checked={style.showReciter} onChange={(v) => setStyle({ showReciter: v })} />
-      </Section>
+      </AccordionSection>
 
-      <Section title={t('Transisi')}>
+      <AccordionSection title={t('Transisi')} meta={`${style.fadeMs} ${t('md')}`}>
         <Slider label={t('Pudar')} value={style.fadeMs} min={0} max={1000} step={10} format={(v) => `${v} ${t('md')}`} onChange={(v) => setStyle({ fadeMs: v }, 'fadeMs')} />
-      </Section>
+      </AccordionSection>
     </div>
   )
 }

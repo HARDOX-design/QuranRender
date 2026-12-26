@@ -150,28 +150,37 @@ export function BatchExportDialog({ projects, onClose }: { projects: ProjectSumm
               }}
             />
           </div>
-          <span className="qr-help">{t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame).')}</span>
+          {streaming ? (
+            <div className="exp-stream-box">
+              <Icon name="radio" size="sm" />
+              <span>{t('1080p penuh · 30 fps · Keyframe tepat 2 detik (60 frame) · Audio 48 kHz')}</span>
+            </div>
+          ) : (
+            <span className="qr-help">{t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame).')}</span>
+          )}
         </div>
 
-        <div className="grid-2">
-          <div className="qr-fieldset">
-            <span className="qr-label" id={ids.res}>
-              {t('Resolusi')}
-            </span>
-            <Segmented<`${Height}`> labelledBy={ids.res} value={`${streaming ? STREAMING_HEIGHT : height}`} onChange={(v) => setHeight(Number(v) as Height)} options={HEIGHTS.map((h) => ({ ...h, disabled: busy || streaming }))} />
+        {!streaming && (
+          <div className="grid-2">
+            <div className="qr-fieldset">
+              <span className="qr-label" id={ids.res}>
+                {t('Resolusi')}
+              </span>
+              <Segmented<`${Height}`> labelledBy={ids.res} value={`${height}`} onChange={(v) => setHeight(Number(v) as Height)} options={HEIGHTS.map((h) => ({ ...h, disabled: busy }))} />
+            </div>
+            <div className="qr-fieldset">
+              <span className="qr-label" id={ids.fps}>
+                {t('Frame per detik')}
+              </span>
+              <Segmented<`${Fps}`>
+                labelledBy={ids.fps}
+                value={`${fps}`}
+                onChange={(v) => setFps(Number(v) as Fps)}
+                options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f}`, disabled: busy }))}
+              />
+            </div>
           </div>
-          <div className="qr-fieldset">
-            <span className="qr-label" id={ids.fps}>
-              {t('Frame per detik')}
-            </span>
-            <Segmented<`${Fps}`>
-              labelledBy={ids.fps}
-              value={`${streaming ? STREAMING_FPS : fps}`}
-              onChange={(v) => setFps(Number(v) as Fps)}
-              options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f}`, disabled: busy || streaming }))}
-            />
-          </div>
-        </div>
+        )}
 
         <div className="qr-fieldset">
           <span className="qr-label" id={ids.enc}>

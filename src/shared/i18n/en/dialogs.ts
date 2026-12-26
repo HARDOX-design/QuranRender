@@ -33,6 +33,7 @@ export const dialogs: Dict = {
   'Resolusi': 'Resolution',
   'Frame per detik': 'Frames per second',
   'Mode streaming YouTube': 'YouTube streaming mode',
+  '1080p penuh · 30 fps · Keyframe tepat 2 detik (60 frame) · Audio 48 kHz': 'Full 1080p · 30 fps · Keyframes every 2 seconds (60 frames) · 48 kHz audio',
   'Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame) agar aman untuk siaran langsung YouTube.': 'Locks full 1080p resolution, 30 fps, and keyframes strictly every 2 seconds (60 frames) for safe YouTube live streaming.',
   'Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame).': 'Locks full 1080p resolution, 30 fps, and keyframes strictly every 2 seconds (60 frames).',
   'Akselerasi encoder': 'Encoder acceleration',
