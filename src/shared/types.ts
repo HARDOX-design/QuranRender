@@ -7,7 +7,7 @@ import type { Edge } from './placement'
 import type { LoopMode, MotionSpec } from './motion'
 import type { PublishKit } from './publish'
 import type { ExportRange } from './exportRange'
-import type { AfterExport, RenderMode } from './renderPlan'
+import type { AfterExport, RenderMode, VideoEncoder } from './renderPlan'
 import type { StyleSettings } from './style'
 import type { ThumbnailSpec } from './thumbnail'
 
@@ -99,10 +99,10 @@ export interface Background {
 
 export interface Overlay {
   id: string
-  /** qari: reciter name and surah as an animated lower third; progress: a thin bar over the recitation; cta: a short call to action in `text`; visualizer: audio-reactive bars or wave drawn from the source audio (`variant`); prompt: a subscribe or follow button that comes and goes (`variant`, `cycle`). */
-  kind: 'text' | 'image' | 'qari' | 'progress' | 'cta' | 'visualizer' | 'prompt'
-  /** visualizer: 'bars' (default) or 'wave'. prompt: 'subscribe' (default) or 'follow'. */
-  variant?: 'bars' | 'wave' | 'subscribe' | 'follow'
+  /** qari: reciter name and surah as an animated lower third; progress: a thin bar over the recitation; cta: a short call to action in `text`; visualizer: audio-reactive bars or wave drawn from the source audio (`variant`); prompt: a subscribe or follow button that comes and goes (`variant`, `cycle`); live: a live stream badge with a blinking dot (`variant`: 'glass' | 'solid'). */
+  kind: 'text' | 'image' | 'qari' | 'progress' | 'cta' | 'visualizer' | 'prompt' | 'live'
+  /** visualizer: 'bars' (default) or 'wave'. prompt: 'subscribe' (default) or 'follow'. live: 'glass' (default) or 'solid'. */
+  variant?: 'bars' | 'wave' | 'subscribe' | 'follow' | 'glass' | 'solid'
   /** prompt only: it shows for `showMs` at the overlay's start and again every `everyMs` until the overlay ends. */
   cycle?: { everyMs: number; showMs: number }
   text: string
@@ -248,6 +248,8 @@ export interface ProjectPatchEvent {
   patch: Partial<Project>
 }
 
+export type AlignProvider = 'qua' | 'whisper'
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   /** Interface language; also the language of messages from the main process and of text drawn into videos. */
@@ -271,6 +273,14 @@ export interface Settings {
   imageCliTool: CliImageTool
   /** Shell command of imageCliTool 'custom': writes one picture to {output}. */
   imageCliCommand: string
+  /** Default automatic sync provider: QUA (Gradio server) or OpenAI-compatible Whisper API. */
+  alignProvider?: AlignProvider
+  /** Base URL for Quranic Universal Aligner (public HF Space by default; supports duplicated/self-hosted Spaces). */
+  alignerUrl?: string
+  /** Base URL for OpenAI-compatible Whisper transcriptions API; empty reuses `aiBaseUrl`. */
+  whisperBaseUrl?: string
+  /** Model id for Whisper API (e.g. `whisper-large-v3-turbo` on Groq, `whisper-1` on OpenAI). */
+  whisperModel?: string
   /** Measured render speed of this computer (ms per megapixel of one frame, still background); null until the first export. Feeds the time estimate. */
   renderMsPerMpFrame: number | null
   /** Automatically check GitHub Releases for app updates on startup; defaults to true. */
@@ -318,6 +328,10 @@ export interface ExportOptions {
   fps: 15 | 24 | 30 | 60
   /** How the video is drawn: see renderPlan.ts. */
   mode: RenderMode
+  /** Hardware GPU encoding when available (`auto`) or software `libx264` (`cpu`). */
+  encoder?: VideoEncoder
+  /** YouTube streaming-safe mode: locks 1080p30 with keyframes strictly every 2 s (60 frames). */
+  streaming?: boolean
   /** Done only when the export succeeds. */
   after: AfterExport
   /** Only this stretch of the timeline is drawn (null or absent = the whole video). Validated again in main. */

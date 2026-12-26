@@ -1,15 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from '@shared/i18n'
+import type { AlignProvider } from '@shared/types'
 import { ErrorAlert, Icon, JobProgress, Segmented } from '../../../components/ui'
 import { errorText } from '../../../lib/format'
-import { confirmDialog, toast } from '../../../store/app'
+import { confirmDialog, toast, useApp } from '../../../store/app'
 import { useActiveJob, useProject } from '../../../store/project'
 
 type Model = 'base' | 'large'
 
-/** "Sinkron otomatis (AI)": runs the cloud aligner over the source and shows its progress or last failure. */
+/** "Sinkron otomatis (AI)": runs the cloud aligner (QUA or Whisper API) over the source and shows its progress or last failure. */
 export function AlignPanel() {
   const isDua = useProject((s) => !!s.project?.dua)
+  const projectId = useProject((s) => s.project?.id)
+  const go = useApp((s) => s.go)
+  const [provider, setProvider] = useState<AlignProvider>('qua')
   const [model, setModel] = useState<Model>('base')
   const [dismissed, setDismissed] = useState<string | null>(null)
   const active = useActiveJob('align')
@@ -18,6 +22,12 @@ export function AlignPanel() {
       .filter((j) => j.kind === 'align')
       .sort((a, b) => b.createdAt - a.createdAt)[0]
   )
+
+  useEffect(() => {
+    void window.api.settings.get().then((st) => {
+      if (st.alignProvider === 'qua' || st.alignProvider === 'whisper') setProvider(st.alignProvider)
+    })
+  }, [])
 
   if (isDua) {
     return (
@@ -47,7 +57,7 @@ export function AlignPanel() {
     }
     try {
       await st.flush()
-      const job = await window.api.sync.align(st.project.id, model)
+      const job = await window.api.sync.align(st.project.id, model, provider)
       useProject.getState().upsertJob(job)
     } catch (e) {
       toast('error', errorText(e))
@@ -62,16 +72,38 @@ export function AlignPanel() {
       <h2 className="pn-h" id="sync-ai-title">
         {t('Sinkron otomatis (AI)')}
       </h2>
-      <Segmented<Model>
-        ariaLabel={t('Model penyelaras')}
-        value={model}
-        onChange={setModel}
+      <Segmented<AlignProvider>
+        ariaLabel={t('Layanan penyelaras')}
+        value={provider}
+        onChange={setProvider}
         options={[
-          { value: 'base', label: 'Base', title: t('Lebih cepat, cukup untuk tilawah yang jelas') },
-          { value: 'large', label: 'Large', title: t('Lebih teliti, lebih lama') }
+          { value: 'qua', label: 'QUA' },
+          { value: 'whisper', label: 'Whisper API' }
         ]}
       />
-      <p className="pn-note">{t('Audio dikirim ke layanan publik Hugging Face Space (Quranic Universal Aligner) untuk dikenali ayat dan waktu katanya.')}</p>
+      {provider === 'qua' ? (
+        <>
+          <Segmented<Model>
+            ariaLabel={t('Model penyelaras')}
+            value={model}
+            onChange={setModel}
+            options={[
+              { value: 'base', label: 'Base', title: t('Lebih cepat, cukup untuk tilawah yang jelas') },
+              { value: 'large', label: 'Large', title: t('Lebih teliti, lebih lama') }
+            ]}
+          />
+          <p className="pn-note">{t('Audio dikirim ke server Quranic Universal Aligner (bawaan: Hugging Face Space publik, bisa diganti ke server sendiri di Pengaturan).')}</p>
+        </>
+      ) : (
+        <p className="pn-note">{t('Audio ditranskripsi lewat Whisper API (Groq / OpenAI) lalu dicocokkan secara lokal ke teks quran.db.')}</p>
+      )}
+      <button
+        type="button"
+        className="bp-link"
+        onClick={() => go({ name: 'settings', back: projectId ? { name: 'project', id: projectId } : { name: 'home' } })}
+      >
+        {t('Atur server & kunci di Pengaturan')}
+      </button>
       <button type="button" className="qr-btn qr-btn--primary" disabled={!!active} onClick={() => void start()}>
         <Icon name="audio-waveform" />
         {t('Mulai sinkron otomatis')}

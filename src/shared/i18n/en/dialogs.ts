@@ -17,6 +17,8 @@ export const dialogs: Dict = {
   'Publikasi': 'Publish',
   'Pengaturan': 'Settings',
   'Ekspor': 'Export',
+  'Alat': 'Tools',
+  'Alat proyek': 'Project tools',
 
   // ExportDialog
   'QS {surah}:{ayah} ({sec} dtk) terlalu panjang untuk satu layar; tulisannya akan sangat kecil atau menutupi bagian lain.':
@@ -30,6 +32,15 @@ export const dialogs: Dict = {
   'Mulai ekspor': 'Start export',
   'Resolusi': 'Resolution',
   'Frame per detik': 'Frames per second',
+  'Mode streaming YouTube': 'YouTube streaming mode',
+  'Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame) agar aman untuk siaran langsung YouTube.': 'Locks full 1080p resolution, 30 fps, and keyframes strictly every 2 seconds (60 frames) for safe YouTube live streaming.',
+  'Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame).': 'Locks full 1080p resolution, 30 fps, and keyframes strictly every 2 seconds (60 frames).',
+  'Akselerasi encoder': 'Encoder acceleration',
+  'Otomatis (GPU)': 'Automatic (GPU)',
+  'Memakai CPU (x264) dengan mutu CRF 18.': 'Uses CPU (x264) with CRF 18 quality.',
+  'Memeriksa encoder GPU…': 'Checking GPU encoder…',
+  'Encoder terdeteksi: {label}. Mempercepat tahap encoding video panjang.': 'Detected encoder: {label}. Speeds up encoding for long videos.',
+  'GPU encoder tidak terdeteksi, memakai CPU (x264).': 'GPU encoder not detected, using CPU (x264).',
   'Berkas tambahan': 'Extra files',
   'Subtitle SRT': 'SRT subtitles',
   'Subtitle VTT': 'VTT subtitles',

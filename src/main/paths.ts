@@ -36,10 +36,11 @@ const resource = (name: string): string =>
 export const quranDbPath = (): string => (app.isPackaged ? resource('quran.db') : resource('resources/quran.db'))
 /** Bundled nature-sound loops (<id>.m4a). */
 export const ambientDir = (): string => (app.isPackaged ? resource('ambient') : resource('assets/ambient'))
-/** Bundled Arabic fonts (LPMQ, Amiri). Uthmani and QPC page fonts are downloaded into `qpcFontsDir()`. */
+/** Bundled Arabic fonts (LPMQ, Amiri, Hafs, Scheherazade, ...). Uthmani and QPC page fonts are downloaded into `qpcFontsDir()`. */
 export const fontsDir = (): string => (app.isPackaged ? resource('fonts') : resource('assets/fonts/quran'))
-export const uiFontPath = (): string =>
-  app.isPackaged ? join(fontsDir(), 'Inter-Variable.ttf') : resource('assets/fonts/ui/Inter-Variable.ttf')
+/** Bundled UI and translation fonts (Inter, Plus Jakarta Sans, Poppins, Nunito, Lora, Merriweather, Playfair Display). */
+export const uiFontsDir = (): string => (app.isPackaged ? resource('fonts') : resource('assets/fonts/ui'))
+export const uiFontPath = (): string => join(uiFontsDir(), 'Inter-Variable.ttf')
 export const qpcFontsDir = (): string => ensure(join(cacheDir(), 'qpc'))
 
 /** Installed, binaries live in app.asar.unpacked (asarUnpack in electron-builder.yml). */

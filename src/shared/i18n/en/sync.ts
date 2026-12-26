@@ -36,8 +36,12 @@ export const sync: Dict = {
   'Model penyelaras': 'Aligner model',
   'Lebih cepat, cukup untuk tilawah yang jelas': 'Faster, good enough for clear recitation',
   'Lebih teliti, lebih lama': 'More accurate, slower',
-  'Audio dikirim ke layanan publik Hugging Face Space (Quranic Universal Aligner) untuk dikenali ayat dan waktu katanya.':
-    'The audio is sent to a public Hugging Face Space (Quranic Universal Aligner) to recognize the verses and word timings.',
+  'Layanan penyelaras': 'Aligner service',
+  'Audio dikirim ke server Quranic Universal Aligner (bawaan: Hugging Face Space publik, bisa diganti ke server sendiri di Pengaturan).':
+    'Audio is sent to the Quranic Universal Aligner server (default: public Hugging Face Space; configurable to your own server in Settings).',
+  'Audio ditranskripsi lewat Whisper API (Groq / OpenAI) lalu dicocokkan secara lokal ke teks quran.db.':
+    'Audio is transcribed via Whisper API (Groq / OpenAI) and locally aligned to quran.db text.',
+  'Atur server & kunci di Pengaturan': 'Configure server & keys in Settings',
   'Mulai sinkron otomatis': 'Start auto sync',
   'Menyinkronkan': 'Syncing',
   'Sinkron otomatis gagal': 'Auto sync failed',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { overlayLabel, overlayPhase, readableOn } from './overlay'
+import { LIVE_DEFAULT_TEXT, overlayLabel, overlayPhase, readableOn } from './overlay'
 
 describe('overlayPhase', () => {
   it('enters, holds, exits', () => {
@@ -27,5 +27,7 @@ describe('overlayLabel', () => {
     expect(overlayLabel({ kind: 'progress', text: '' })).toBe('Kemajuan')
     expect(overlayLabel({ kind: 'cta', text: 'Bagikan' })).toBe('Bagikan')
     expect(overlayLabel({ kind: 'cta', text: ' ' })).toBe('Jangan lupa bagikan dan doakan')
+    expect(overlayLabel({ kind: 'live', text: '' })).toBe(LIVE_DEFAULT_TEXT)
+    expect(overlayLabel({ kind: 'live', text: 'SIARAN LANGSUNG' })).toBe('SIARAN LANGSUNG')
   })
 })

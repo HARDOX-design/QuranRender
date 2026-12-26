@@ -14,6 +14,7 @@ import { FAMILY, fontSpecs, useFonts } from './fonts'
 import { MotionBackground } from './motion'
 import { SegmentText } from './SegmentText'
 import { AmbientTrack } from './Ambient'
+import { LiveBadgeOverlay } from './LiveBadge'
 import { PromptOverlay } from './Prompt'
 import { VisualizerOverlay } from './Visualizer'
 import { activeSegment } from './timing'
@@ -24,13 +25,17 @@ export function QuranVideo(props: VideoProps) {
   setLang(props.lang)
   const frame = useCurrentFrame()
   const now = (frame / fps) * 1000
-  const specs = useMemo(() => fontSpecs(project.script, verses), [project.script, verses])
+  const specs = useMemo(() => fontSpecs(project.script, verses, project.style), [project.script, verses, project.style])
   const ready = useFonts(baseUrl.font, specs)
   const unit = Math.min(width, height)
   const style = project.style
   const source = project.sourceAssetId ? assets[project.sourceAssetId] : undefined
   const sourceIsBg = project.background.kind === 'source' && source?.kind === 'video'
   const seg = activeSegment(project.segments, now)
+  const surahStyle = style.surahNameStyle ?? 'amiri'
+  const surahSize = style.surahNameSize ?? 0.055
+  const isSurahCalligraphy = surahStyle === 'calligraphy'
+  const surahFamily = surahStyle === 'calligraphy' ? FAMILY.surahs : surahStyle === 'ruqaa' ? FAMILY.ruqaa : surahStyle === 'kufi' ? FAMILY.kufi : FAMILY.amiri
 
   return (
     <AbsoluteFill style={{ backgroundColor: project.background.color, overflow: 'hidden' }}>
@@ -41,23 +46,24 @@ export function QuranVideo(props: VideoProps) {
       {style.showSurahName && (props.surah || project.dua) && (
         props.surah ? (
           <div
-            dir="rtl"
-            lang="ar"
+            dir={isSurahCalligraphy ? 'ltr' : 'rtl'}
+            lang={isSurahCalligraphy ? undefined : 'ar'}
             style={{
               position: 'absolute',
               top: height * SAFE_AREA[project.aspect].top,
               left: 0,
               right: 0,
               textAlign: 'center',
-              fontFamily: q(FAMILY.amiri),
-              fontWeight: 700,
-              fontSize: unit * 0.055,
+              fontFamily: q(surahFamily),
+              fontWeight: isSurahCalligraphy ? 400 : 700,
+              fontFeatureSettings: isSurahCalligraphy ? '"liga" 1, "rlig" 1' : undefined,
+              fontSize: unit * surahSize,
               lineHeight: 1.5,
               color: style.arabicColor,
               textShadow: style.shadow ? textShadow(unit) : undefined
             }}
           >
-            {`سورة ${props.surah.nameArabic}`}
+            {isSurahCalligraphy ? String(props.surah.id).padStart(3, '0') : `سورة ${props.surah.nameArabic}`}
           </div>
         ) : (
           <div
@@ -271,6 +277,7 @@ function OverlayItem({ o: placed, t, props }: { o: Overlay; t: number; props: Vi
   if (o.kind === 'cta') return <CtaOverlay o={o} t={t} end={end} pos={pos} props={props} />
   if (o.kind === 'visualizer') return <VisualizerOverlay o={o} t={t} props={props} />
   if (o.kind === 'prompt') return <PromptOverlay o={o} t={t} props={props} />
+  if (o.kind === 'live') return <LiveBadgeOverlay o={o} t={t} end={end} props={props} />
   if (!o.text.trim()) return null
   return (
     <div

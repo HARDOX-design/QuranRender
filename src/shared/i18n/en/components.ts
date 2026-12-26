@@ -32,6 +32,7 @@ export const components: Dict = {
   'Buka antrean render: {label}': 'Open render queue: {label}',
   'Render gagal': 'Render failed',
   '{n} ekspor selesai': '{n} exports finished',
+  '{n} selesai': '{n} done',
   'Antrean render': 'Render queue',
   'Bersihkan yang selesai': 'Clear finished',
   'Belum ada antrean render': 'No render queue yet',

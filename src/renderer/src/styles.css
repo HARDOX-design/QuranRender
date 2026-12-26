@@ -623,6 +623,23 @@ button.word-chip { font: inherit; }
 .exp-range__warn { display: flex; align-items: center; gap: var(--sp-1); color: var(--text-2); }
 .exp-range__warn .qr-ic { color: var(--accent); flex: none; }
 
+/* Header Alat dropdown */
+.hd-menu { position: relative; }
+.hd-menu__pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-popover); min-width: 176px; padding: var(--sp-1); display: grid; gap: 2px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); }
+.hd-menu__item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 7px var(--sp-2); border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
+.hd-menu__item:hover:not(:disabled) { background: var(--bg-hover); }
+.hd-menu__item:disabled { opacity: 0.5; cursor: not-allowed; }
+.hd-menu__item:focus-visible { outline: var(--focus-ring-w) solid var(--focus); outline-offset: -1px; }
+
+/* Basmalah calligraphy picker */
+.basmalah-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); max-height: 220px; overflow: auto; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--bg-sunken); }
+.basmalah-cell { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 44px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--r-xs); background: var(--bg-panel); color: var(--text); cursor: pointer; }
+.basmalah-cell:hover { border-color: var(--border-control); }
+.basmalah-cell.is-selected { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent); }
+.basmalah-cell:focus-visible { outline: var(--focus-ring-w) solid var(--focus); outline-offset: -1px; }
+.basmalah-cell__glyph { font-size: 22px; line-height: 1.2; white-space: nowrap; }
+.basmalah-cell small { font-size: var(--fs-11); color: var(--text-3); font-variant-numeric: tabular-nums; }
+
 /* Render status pill & queue */
 .render-pill { font-variant-numeric: tabular-nums; }
 .render-pill.is-running { border-color: var(--accent); color: var(--accent); }

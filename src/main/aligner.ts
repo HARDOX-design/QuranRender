@@ -118,18 +118,27 @@ async function request(url: string, init: RequestInit, signal: AbortSignal, time
 
 // Client --------------------------------------------------------------------------------------------------------
 
+export interface AlignerClientOptions {
+  baseUrl?: string
+  token?: string | null
+}
+
 /** Uploads `file` (ideally FLAC mono 16 kHz) and returns the parsed result. */
 export async function alignFile(
   file: string,
   model: AlignModel,
   signal: AbortSignal,
-  onStage: (stage: AlignStage, message: string, elapsedMs: number) => void
+  onStage: (stage: AlignStage, message: string, elapsedMs: number) => void,
+  opts?: AlignerClientOptions
 ): Promise<AlignerResult> {
+  const baseUrl = (opts?.baseUrl?.trim() || SPACE_URL).replace(/\/+$/, '')
+  const token = opts?.token?.trim() || ''
+  const authHeaders: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
   const bytes = await readFile(file)
   onStage('uploading', t('Mengunggah audio ({size} MB)…', { size: (bytes.length / 1_048_576).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), 0)
   const form = new FormData()
   form.append('files', new Blob([bytes]), basename(file))
-  const up = await request(`${SPACE_URL}/gradio_api/upload`, { method: 'POST', body: form }, signal, UPLOAD_TIMEOUT_MS)
+  const up = await request(`${baseUrl}/gradio_api/upload`, { method: 'POST', headers: authHeaders, body: form }, signal, UPLOAD_TIMEOUT_MS)
   const upBody = await up.text()
   if (!up.ok) throw statusError(up.status, upBody)
   const paths = parseJson(upBody)
@@ -138,10 +147,10 @@ export async function alignFile(
 
   onStage('queued', t('Menunggu giliran di server penyelaras…'), 0)
   const call = await request(
-    `${SPACE_URL}/gradio_api/call/${API}`,
+    `${baseUrl}/gradio_api/call/${API}`,
     {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...authHeaders },
       body: JSON.stringify({
         data: [
           { path: serverPath, meta: { _type: 'gradio.FileData' } },
@@ -160,16 +169,22 @@ export async function alignFile(
   if (!call.ok) throw statusError(call.status, callBody)
   const eventId = field(parseJson(callBody), 'event_id')
   if (typeof eventId !== 'string' || !eventId) throw new Error(t('Jawaban layanan penyelaras tidak dapat dibaca: panggilan tidak mengembalikan event_id.'))
-  return await waitResult(eventId, signal, onStage)
+  return await waitResult(baseUrl, authHeaders, eventId, signal, onStage)
 }
 
-async function waitResult(eventId: string, signal: AbortSignal, onStage: (stage: AlignStage, message: string, elapsedMs: number) => void): Promise<AlignerResult> {
+async function waitResult(
+  baseUrl: string,
+  authHeaders: Record<string, string>,
+  eventId: string,
+  signal: AbortSignal,
+  onStage: (stage: AlignStage, message: string, elapsedMs: number) => void
+): Promise<AlignerResult> {
   const idle = new AbortController()
   let idleTimer = setTimeout(() => idle.abort(), IDLE_MS)
   const started = Date.now()
   const res = await request(
-    `${SPACE_URL}/gradio_api/call/${API}/${eventId}`,
-    { headers: { accept: 'text/event-stream' } },
+    `${baseUrl}/gradio_api/call/${API}/${eventId}`,
+    { headers: { accept: 'text/event-stream', ...authHeaders } },
     AbortSignal.any([signal, idle.signal]),
     MAX_WAIT_MS
   ).catch((e) => {

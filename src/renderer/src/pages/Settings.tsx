@@ -3,7 +3,7 @@ import { CLAUDE_MODEL_ALIASES, CLI_IMAGE_TOOLS, CLI_TOOLS } from '@shared/aiTool
 import type { CliStatus, CliToolInfo } from '@shared/aiTools'
 import { LANGS, msg, t } from '@shared/i18n'
 import { SUPPORT_LINKS } from '@shared/support'
-import type { KeyStatus, Settings as SettingsT } from '@shared/types'
+import type { AlignProvider, KeyStatus, Settings as SettingsT } from '@shared/types'
 import { Icon, Segmented } from '../components/ui'
 import { RenderStatusPill } from '../components/RenderStatusPill'
 import { errorText } from '../lib/format'
@@ -24,10 +24,18 @@ const AI_PRESETS = [
   { label: msg('Ollama (lokal)'), url: 'http://localhost:11434/v1', model: 'qwen2.5:7b' }
 ]
 
-type SectionId = 'general' | 'ai' | 'image' | 'storage' | 'support' | 'about'
+const DEFAULT_ALIGNER_URL = 'https://hetchyy-quranic-universal-aligner.hf.space'
+
+const WHISPER_PRESETS = [
+  { label: 'Groq (whisper-large-v3-turbo)', url: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' },
+  { label: 'OpenAI (whisper-1)', url: 'https://api.openai.com/v1', model: 'whisper-1' }
+]
+
+type SectionId = 'general' | 'aligner' | 'ai' | 'image' | 'storage' | 'support' | 'about'
 
 const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'general', label: msg('Umum'), icon: 'settings-2' },
+  { id: 'aligner', label: msg('Penyelaras AI'), icon: 'audio-waveform' },
   { id: 'ai', label: msg('Layanan AI'), icon: 'languages' },
   { id: 'image', label: msg('Pembuat gambar'), icon: 'image' },
   { id: 'storage', label: msg('Penyimpanan'), icon: 'hard-drive' },
@@ -94,6 +102,10 @@ export function Settings() {
   const [s, setS] = useState<SettingsT | null>(null)
   const [key, setKey] = useState<KeyStatus | null>(null)
   const [newKey, setNewKey] = useState('')
+  const [hfToken, setHfToken] = useState<KeyStatus | null>(null)
+  const [newHfToken, setNewHfToken] = useState('')
+  const [whisperKey, setWhisperKey] = useState<KeyStatus | null>(null)
+  const [newWhisperKey, setNewWhisperKey] = useState('')
   const [cli, setCli] = useState<CliStatus>({})
   const [checking, setChecking] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -107,6 +119,8 @@ export function Settings() {
     void window.api.settings.get().then(setS)
     void window.api.settings.cliStatus().then(setCli, () => undefined)
     void window.api.settings.aiKey().then(setKey)
+    void window.api.settings.alignerToken().then(setHfToken)
+    void window.api.settings.whisperKey().then(setWhisperKey)
     void window.api.app.version().then(setVersion)
   }, [])
 
@@ -208,6 +222,152 @@ export function Settings() {
                 <Segmented ariaLabel={t('Teks Arab bawaan')} value={s.script} onChange={(script) => void set({ script })} options={SCRIPTS} />
               </div>
               <span className="qr-help">{t('Teks Arab bawaan untuk proyek baru. Uthmani dan QPC diunduh dari Quran.com saat pertama dipakai.')}</span>
+            </Section>
+
+            <Section id="aligner" title={t('Penyelaras AI')} lead={t('Dipakai untuk sinkron otomatis ayat dan waktu kata di langkah Sinkron.')}>
+              <div className="field-row">
+                <span className="lbl" id="st-align-prov">
+                  {t('Layanan bawaan')}
+                </span>
+                <Segmented<AlignProvider>
+                  labelledBy="st-align-prov"
+                  value={s.alignProvider ?? 'qua'}
+                  onChange={(alignProvider) => void set({ alignProvider })}
+                  options={[
+                    { value: 'qua', label: 'QUA (HF Space)' },
+                    { value: 'whisper', label: 'Whisper API' }
+                  ]}
+                />
+              </div>
+
+              <div className="qr-fieldset">
+                <label className="qr-label" htmlFor="aligner-url">
+                  {t('URL Server QUA')}
+                </label>
+                <div className="exp-folder-row">
+                  <span className="qr-field exp-folder">
+                    <input
+                      id="aligner-url"
+                      defaultValue={s.alignerUrl || DEFAULT_ALIGNER_URL}
+                      key={s.alignerUrl || DEFAULT_ALIGNER_URL}
+                      placeholder={DEFAULT_ALIGNER_URL}
+                      onBlur={(e) => void set({ alignerUrl: e.target.value.trim() || DEFAULT_ALIGNER_URL })}
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    className="qr-btn qr-btn--ghost qr-btn--sm"
+                    onClick={() => void set({ alignerUrl: DEFAULT_ALIGNER_URL })}
+                  >
+                    {t('Bawaan')}
+                  </button>
+                </div>
+                <span className="qr-help">{t('Ganti dengan URL Space duplikat Hugging Face atau server lokal Anda jika layanan publik sedang penuh atau tidak aktif.')}</span>
+              </div>
+
+              <div className="qr-fieldset">
+                <label className="qr-label" htmlFor="hf-token">
+                  {t('Token Hugging Face (opsional)')} {hfToken?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: hfToken.preview ?? '' })}</span>}
+                </label>
+                <span className="qr-field">
+                  <input id="hf-token" type="password" value={newHfToken} placeholder={t('hf_... (opsional untuk Space privat)')} onChange={(e) => setNewHfToken(e.target.value)} />
+                </span>
+                <div className="card-actions">
+                  <button
+                    type="button"
+                    className="qr-btn qr-btn--secondary qr-btn--sm"
+                    disabled={!newHfToken.trim()}
+                    onClick={() =>
+                      void window.api.settings.setAlignerToken(newHfToken).then(
+                        (k) => {
+                          setHfToken(k)
+                          setNewHfToken('')
+                          toast('success', t('Token Hugging Face disimpan.'))
+                        },
+                        (e) => toast('error', errorText(e))
+                      )
+                    }
+                  >
+                    {t('Simpan token')}
+                  </button>
+                  {hfToken?.configured && (
+                    <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearAlignerToken().then(setHfToken)}>
+                      {t('Hapus token')}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="upd-box">
+                <span className="qr-label">{t('Cadangan: Whisper API + Pencocokan Lokal')}</span>
+                <span className="qr-help">{t('Teks Arab tetap diambil utuh dari quran.db. Whisper hanya menghasilkan waktu kata yang dicocokkan secara lokal.')}</span>
+                <div className="card-actions">
+                  {WHISPER_PRESETS.map((p) => (
+                    <button key={p.url} type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void set({ whisperBaseUrl: p.url, whisperModel: p.model })}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="qr-fieldset">
+                  <label className="qr-label" htmlFor="whisper-url">
+                    {t('Alamat API Whisper')}
+                  </label>
+                  <span className="qr-field">
+                    <input
+                      id="whisper-url"
+                      defaultValue={s.whisperBaseUrl ?? ''}
+                      key={s.whisperBaseUrl ?? ''}
+                      placeholder={t('Kosongkan untuk memakai Alamat API di Layanan AI')}
+                      onBlur={(e) => void set({ whisperBaseUrl: e.target.value.trim() })}
+                    />
+                  </span>
+                </div>
+                <div className="qr-fieldset">
+                  <label className="qr-label" htmlFor="whisper-model">
+                    {t('Model Whisper')}
+                  </label>
+                  <span className="qr-field">
+                    <input
+                      id="whisper-model"
+                      defaultValue={s.whisperModel || 'whisper-large-v3-turbo'}
+                      key={s.whisperModel || 'whisper-large-v3-turbo'}
+                      onBlur={(e) => void set({ whisperModel: e.target.value.trim() || 'whisper-large-v3-turbo' })}
+                    />
+                  </span>
+                </div>
+                <div className="qr-fieldset">
+                  <label className="qr-label" htmlFor="whisper-key">
+                    {t('Kunci API Whisper (opsional)')} {whisperKey?.configured && <span className="muted">{t('(tersimpan: {preview})', { preview: whisperKey.preview ?? '' })}</span>}
+                  </label>
+                  <span className="qr-field">
+                    <input id="whisper-key" type="password" value={newWhisperKey} placeholder={t('Kosongkan untuk memakai Kunci AI di bawah')} onChange={(e) => setNewWhisperKey(e.target.value)} />
+                  </span>
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className="qr-btn qr-btn--secondary qr-btn--sm"
+                      disabled={!newWhisperKey.trim()}
+                      onClick={() =>
+                        void window.api.settings.setWhisperKey(newWhisperKey).then(
+                          (k) => {
+                            setWhisperKey(k)
+                            setNewWhisperKey('')
+                            toast('success', t('Kunci API Whisper disimpan.'))
+                          },
+                          (e) => toast('error', errorText(e))
+                        )
+                      }
+                    >
+                      {t('Simpan kunci Whisper')}
+                    </button>
+                    {whisperKey?.configured && (
+                      <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.settings.clearWhisperKey().then(setWhisperKey)}>
+                        {t('Hapus kunci Whisper')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             </Section>
 
             <Section id="ai" title={t('Layanan AI')} lead={t('Dipakai untuk AI trim terjemahan dan teks publikasi.')}>

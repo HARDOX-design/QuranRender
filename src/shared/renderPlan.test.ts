@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { AUTO_CHUNK_AFTER_MS, blendSpeed, estimateRenderMs, measuredMsPerMpFrame, MOTION_FACTOR, planChunks, RENDER_OVERHEAD_MS, useChunks } from './renderPlan'
+import {
+  AUTO_CHUNK_AFTER_MS,
+  MOTION_FACTOR,
+  RENDER_OVERHEAD_MS,
+  STREAMING_FPS,
+  STREAMING_GOP,
+  STREAMING_HEIGHT,
+  blendSpeed,
+  estimateRenderMs,
+  gpuVideoBitrate,
+  measuredMsPerMpFrame,
+  planChunks,
+  useChunks
+} from './renderPlan'
 
 describe('planChunks', () => {
   it('covers every frame exactly once, in order, with no gap at the joins', () => {
@@ -73,5 +86,19 @@ describe('render time estimate', () => {
   it('blends a new measurement into the old one', () => {
     expect(blendSpeed(null, 30)).toBe(30)
     expect(blendSpeed(20, 40)).toBe(30)
+  })
+})
+
+describe('streaming and gpu helpers', () => {
+  it('locks streaming preset to 1080p30 with 2-second GOP (60 frames)', () => {
+    expect(STREAMING_HEIGHT).toBe(1080)
+    expect(STREAMING_FPS).toBe(30)
+    expect(STREAMING_GOP).toBe(STREAMING_FPS * 2)
+  })
+
+  it('picks sensible hardware bitrates per resolution', () => {
+    expect(gpuVideoBitrate(720)).toBe('5M')
+    expect(gpuVideoBitrate(1080)).toBe('9M')
+    expect(gpuVideoBitrate(2160)).toBe('25M')
   })
 })

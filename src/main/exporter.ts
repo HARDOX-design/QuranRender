@@ -6,7 +6,7 @@ import { backgroundAssetIds } from '@shared/background'
 import { duaVerses } from '@shared/dua'
 import { clampRange, formatTime, rangeFrames, rangeProblem, type ExportRange } from '@shared/exportRange'
 import { checkExport } from '@shared/policy'
-import { blendSpeed, measuredMsPerMpFrame, useChunks } from '@shared/renderPlan'
+import { STREAMING_FPS, STREAMING_HEIGHT, blendSpeed, measuredMsPerMpFrame, useChunks } from '@shared/renderPlan'
 import { toSrt, toVtt, youtubeChapters, type SubtitleMode } from '@shared/subtitles'
 import { shiftSegments } from '@shared/timedSegments'
 import { advanceStatus, type ArabicScript, type Asset, type BatchExportResult, type ExportOptions, type Job, type PolicyIssue, type Project, type Verse } from '@shared/types'
@@ -18,7 +18,7 @@ import { activeJobs, startJob } from './jobs'
 import { assetAbsPath } from './paths'
 import { getVerses, surahList } from './quran'
 import { partialOf, renderChunked } from './renderChunks'
-import { renderVideo } from './render'
+import { detectGpuEncoder, renderVideo } from './render'
 import { ensureSpectrum } from './spectrum'
 import { startFileServer } from './renderServer'
 import { getAssetOrNull, getProject, patchProject } from './repo'
@@ -125,6 +125,9 @@ async function start(o: ExportOptions): Promise<Job> {
   const name = `${safeName(project.title)}${range ? ` ${formatTime(range.fromMs).replace(/:/g, '.')}-${formatTime(range.toMs).replace(/:/g, '.')}` : ''} ${stamp()}`
   const outPath = join(folder, `${name}.mp4`)
 
+  const encode = { encoder: o.encoder ?? 'auto', streaming: !!o.streaming }
+  const height = encode.streaming ? STREAMING_HEIGHT : o.height
+  const fps = encode.streaming ? STREAMING_FPS : o.fps
   return startJob(project.id, 'export', 'cpu', async (ctx) => {
     ctx.progress(0.01, t('Menyiapkan mesin render…'))
     // A long render must not be cut off by the Mac falling asleep; released however the job ends.
@@ -133,16 +136,17 @@ async function start(o: ExportOptions): Promise<Job> {
     const p = getProject(project.id)
     const server = await startFileServer()
     try {
-      const props = await buildVideoProps(p, o.height, o.fps, { asset: `${server.origin}asset/`, font: `${server.origin}fonts/` }, range)
+      const props = await buildVideoProps(p, height, fps, { asset: `${server.origin}asset/`, font: `${server.origin}fonts/` }, range)
       const started = Date.now()
       let frames = rangeFrames(range, props.durationMs, props.fps).count
       if (useChunks(o.mode, range ? range.toMs - range.fromMs : props.durationMs)) {
-        const r = await renderChunked({ props, outPath, signal: ctx.signal, fresh: !!o.fresh, onProgress: (progress, message) => ctx.progress(0.02 + progress * 0.96, message) })
+        const r = await renderChunked({ props, outPath, encode, signal: ctx.signal, fresh: !!o.fresh, onProgress: (progress, message) => ctx.progress(0.02 + progress * 0.96, message) })
         frames = r.framesRendered
       } else {
         await renderVideo({
           props,
           outPath,
+          encode,
           signal: ctx.signal,
           onProgress: (progress, rendered, total) => ctx.progress(0.02 + progress * 0.96, t('Merender bingkai {frames} dari {total}', { frames: rendered, total }))
         })
@@ -215,13 +219,17 @@ export function registerExportIpc(): void {
   })
   handle('exporter', 'start', (options) => start(options))
   handle('exporter', 'batchStart', (projectIds, options) => batchStart(projectIds, options))
+  handle('exporter', 'gpuInfo', () => detectGpuEncoder())
   handle('exporter', 'partial', async (options) => {
     const project = getProject(options.projectId)
     const source = project.sourceAssetId ? getAssetOrNull(project.sourceAssetId) : null
     const range = resolveRange(project, options.range)
     if (!source || !useChunks(options.mode, range ? range.toMs - range.fromMs : (source.durationMs ?? 0))) return null
+    const encode = { encoder: options.encoder ?? 'auto', streaming: !!options.streaming }
+    const height = encode.streaming ? STREAMING_HEIGHT : options.height
+    const fps = encode.streaming ? STREAMING_FPS : options.fps
     // Only the fingerprint is needed, so the file server's address does not matter.
-    return partialOf(await buildVideoProps(project, options.height, options.fps, { asset: 'asset/', font: 'fonts/' }, range))
+    return partialOf(await buildVideoProps(project, height, fps, { asset: 'asset/', font: 'fonts/' }, range), encode)
   })
   handle('exporter', 'defaultFolder', () => ensureFolder(getSettings().exportFolder))
   handle('exporter', 'pickFolder', async () => {

@@ -8,7 +8,7 @@ import { CHUNK_SECONDS, planChunks } from '@shared/renderPlan'
 import type { VideoProps } from '@shared/video'
 import { ffmpeg, probe } from './media'
 import { assetAbsPath, renderPartsDir } from './paths'
-import { prepareVideo, renderPiece, type VideoRender } from './render'
+import { prepareVideo, renderPiece, type EncodeOptions, type VideoRender } from './render'
 
 /** Dev and tests set this to make small pieces; real exports use CHUNK_SECONDS. */
 export const chunkSeconds = (): number => {
@@ -23,7 +23,7 @@ const chunkName = (i: number): string => `chunk-${String(i + 1).padStart(4, '0')
  * reused. It covers what is drawn (the project without fields that never reach a frame), the canvas, the piece length,
  * the app version (the composition's code), and the size and age of every file the video reads.
  */
-export function fingerprint(props: VideoProps, seconds = chunkSeconds()): string {
+export function fingerprint(props: VideoProps, seconds = chunkSeconds(), encode?: EncodeOptions): string {
   const { updatedAt: _u, createdAt: _c, step: _s, status: _st, publish: _p, thumbnail: _t, title: _ti, ...project } = props.project
   const files = Object.values(props.assets)
     .map((a) => {
@@ -35,6 +35,7 @@ export function fingerprint(props: VideoProps, seconds = chunkSeconds()): string
   const body = JSON.stringify({
     app: app.getVersion(),
     seconds,
+    encode: encode ?? { encoder: 'auto', streaming: false },
     // The server origin changes on every run, so URLs are left out; what they point at is covered by `files`.
     props: { ...props, project, assets: Object.keys(props.assets).sort(), baseUrl: null, spectrumUrl: props.spectrumUrl ? 'spectrum' : null },
     files
@@ -59,10 +60,10 @@ export interface Partial {
 }
 
 /** How much of this render is already on disk from an interrupted run, or null when nothing is. */
-export function partialOf(props: VideoProps): Partial | null {
+export function partialOf(props: VideoProps, encode?: EncodeOptions): Partial | null {
   const r = rangeFrames(props.rangeMs ?? null, props.durationMs, props.fps)
   const total = planChunks(r.count, props.fps, chunkSeconds(), r.from).length
-  const done = finishedPieces(partsPath(props.project.id, fingerprint(props))).filter((i) => i < total).length
+  const done = finishedPieces(partsPath(props.project.id, fingerprint(props, chunkSeconds(), encode))).filter((i) => i < total).length
   return done > 0 ? { done, total } : null
 }
 
@@ -92,6 +93,7 @@ export interface ChunkedResult {
 export async function renderChunked(o: {
   props: VideoProps
   outPath: string
+  encode?: EncodeOptions
   signal: AbortSignal
   fresh: boolean
   onProgress: (p: number, message: string) => void
@@ -101,7 +103,7 @@ export async function renderChunked(o: {
   const range = rangeFrames(props.rangeMs ?? null, props.durationMs, props.fps)
   const totalFrames = range.count
   const chunks = planChunks(totalFrames, props.fps, chunkSeconds(), range.from)
-  const dir = partsPath(props.project.id, fingerprint(props))
+  const dir = partsPath(props.project.id, fingerprint(props, chunkSeconds(), o.encode))
   if (o.fresh) rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
 
@@ -126,7 +128,7 @@ export async function renderChunked(o: {
     rmSync(final, { force: true })
     prep ??= await prepareVideo(props)
     const part = join(dir, `chunk-${String(c.index + 1).padStart(4, '0')}.part.mp4`)
-    await renderPiece(prep, { kind: 'video', outPath: part, frameRange: [c.from, c.to], signal: o.signal, onFrames: (rendered) => report(rendered, c.index) })
+    await renderPiece(prep, { kind: 'video', outPath: part, frameRange: [c.from, c.to], encode: o.encode, signal: o.signal, onFrames: (rendered) => report(rendered, c.index) })
     // Renamed only when whole, so an interruption never leaves something that looks finished.
     renameSync(part, final)
     framesDone += frames
@@ -138,14 +140,15 @@ export async function renderChunked(o: {
     o.onProgress(0.98, t('Menyiapkan suara…'))
     prep ??= await prepareVideo(props)
     const audioPart = join(dir, 'audio.part.wav')
-    await renderPiece(prep, { kind: 'audio', outPath: audioPart, frameRange: props.rangeMs ? [range.from, range.to] : undefined, signal: o.signal })
+    await renderPiece(prep, { kind: 'audio', outPath: audioPart, frameRange: props.rangeMs ? [range.from, range.to] : undefined, encode: o.encode, signal: o.signal })
     renameSync(audioPart, audio)
   }
 
   o.onProgress(0.99, t('Menggabungkan potongan…'))
   const list = join(dir, 'list.txt')
   writeFileSync(list, chunks.map((c) => `file ${quote(join(dir, chunkName(c.index)))}`).join('\n') + '\n')
-  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o.outPath], { signal: o.signal })
+  const audioArgs = o.encode?.streaming ? ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-c:a', 'aac', '-b:a', '192k']
+  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...audioArgs, '-movflags', '+faststart', o.outPath], { signal: o.signal })
 
   // The joined file must be as long as the video: a missing piece would otherwise only show when someone watches it.
   const out = await probe(o.outPath)

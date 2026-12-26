@@ -1,6 +1,30 @@
 /** How an export is rendered. auto: one go for short videos, pieces for long ones. */
 export type RenderMode = 'auto' | 'direct' | 'chunked'
 
+/** Preferred video encoder: auto uses a detected hardware GPU encoder and falls back to CPU (x264). */
+export type VideoEncoder = 'auto' | 'cpu'
+
+export interface GpuEncoderInfo {
+  available: boolean
+  encoder: string | null
+  label: string
+}
+
+/** YouTube Live / streaming-safe export preset (1080p30, keyframe locked to exact 2 seconds / 60 frames). */
+export const STREAMING_HEIGHT = 1080
+export const STREAMING_FPS = 30
+export const STREAMING_GOP = 60
+export const STREAMING_BITRATE = '6000k'
+export const STREAMING_MAXRATE = '8000k'
+export const STREAMING_BUFSIZE = '12000k'
+
+/** Target video bitrate for hardware encoders (Remotion disables GPU acceleration if CRF is passed). */
+export function gpuVideoBitrate(height: 720 | 1080 | 2160): string {
+  if (height >= 2160) return '25M'
+  if (height >= 1080) return '9M'
+  return '5M'
+}
+
 /** What to do when an export has finished successfully. */
 export type AfterExport = 'none' | 'sleep' | 'quit'
 

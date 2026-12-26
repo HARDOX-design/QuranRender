@@ -22,6 +22,10 @@ const DEFAULTS: Settings = {
   imageModel: '',
   imageCliTool: 'codex',
   imageCliCommand: '',
+  alignProvider: 'qua',
+  alignerUrl: 'https://hetchyy-quranic-universal-aligner.hf.space',
+  whisperBaseUrl: '',
+  whisperModel: 'whisper-large-v3-turbo',
   renderMsPerMpFrame: null,
   autoCheckUpdates: true
 }
@@ -60,6 +64,7 @@ function checkChoices(patch: Partial<Settings>): void {
   if (patch.cliTool !== undefined && !CLI_TOOLS.some((t) => t.id === patch.cliTool)) bad(msg('CLI'))
   if (patch.imageProvider !== undefined && !['pollinations', 'openai', 'cli'].includes(patch.imageProvider)) bad(msg('pembuat gambar'))
   if (patch.imageCliTool !== undefined && !CLI_IMAGE_TOOLS.some((t) => t.id === patch.imageCliTool)) bad(msg('CLI gambar'))
+  if (patch.alignProvider !== undefined && !['qua', 'whisper'].includes(patch.alignProvider)) bad(msg('penyelaras AI'))
 }
 
 export function setSettings(patch: Partial<Settings>): Settings {
@@ -72,38 +77,53 @@ export function setSettings(patch: Partial<Settings>): Settings {
   return s
 }
 
-// The AI key (OpenAI-compatible) is the only secret; it is encrypted with the macOS Keychain via safeStorage.
+// Secrets are encrypted with the OS keychain via safeStorage.
 
 const encryptable = (): boolean => safeStorage.isEncryptionAvailable()
 
-export function getAiKey(): string | null {
-  const row = getDb().prepare(`SELECT value FROM secrets WHERE name = 'ai'`).get() as { value: Buffer } | undefined
+function readSecret(name: string, label: string): string | null {
+  const row = getDb().prepare(`SELECT value FROM secrets WHERE name = ?`).get(name) as { value: Buffer } | undefined
   if (!row) return null
   try {
     return encryptable() ? safeStorage.decryptString(row.value) : row.value.toString('utf8')
   } catch {
-    throw new Error(t('Kunci AI tersimpan tapi tidak bisa dibuka lagi. Masukkan ulang kuncinya di Pengaturan.'))
+    throw new Error(t('{label} tersimpan tapi tidak bisa dibuka lagi. Masukkan ulang di Pengaturan.', { label }))
   }
 }
 
-export function setAiKey(key: string): void {
+function writeSecret(name: string, key: string): void {
   const value = encryptable() ? safeStorage.encryptString(key) : Buffer.from(key, 'utf8')
-  getDb().prepare(`INSERT INTO secrets (name, value) VALUES ('ai', ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value`).run(value)
+  getDb().prepare(`INSERT INTO secrets (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value`).run(name, value)
 }
 
-export function clearAiKey(): void {
-  getDb().prepare(`DELETE FROM secrets WHERE name = 'ai'`).run()
+function deleteSecret(name: string): void {
+  getDb().prepare(`DELETE FROM secrets WHERE name = ?`).run(name)
 }
 
-export function aiKeyStatus(): KeyStatus {
+function secretStatus(name: string, label: string): KeyStatus {
   let key: string | null = null
   try {
-    key = getAiKey()
+    key = readSecret(name, label)
   } catch {
     return { configured: true, preview: t('tidak terbaca') }
   }
   return { configured: !!key, preview: key ? `${key.slice(0, 6)}••••${key.slice(-4)}` : null }
 }
+
+export const getAiKey = (): string | null => readSecret('ai', t('Kunci AI'))
+export const setAiKey = (key: string): void => writeSecret('ai', key)
+export const clearAiKey = (): void => deleteSecret('ai')
+export const aiKeyStatus = (): KeyStatus => secretStatus('ai', t('Kunci AI'))
+
+export const getAlignerToken = (): string | null => readSecret('aligner_token', t('Token Hugging Face'))
+export const setAlignerToken = (token: string): void => writeSecret('aligner_token', token)
+export const clearAlignerToken = (): void => deleteSecret('aligner_token')
+export const alignerTokenStatus = (): KeyStatus => secretStatus('aligner_token', t('Token Hugging Face'))
+
+export const getWhisperKey = (): string | null => readSecret('whisper_key', t('Kunci API Whisper'))
+export const setWhisperKey = (key: string): void => writeSecret('whisper_key', key)
+export const clearWhisperKey = (): void => deleteSecret('whisper_key')
+export const whisperKeyStatus = (): KeyStatus => secretStatus('whisper_key', t('Kunci API Whisper'))
 
 /** Local endpoints (Ollama, LM Studio) work without a key. */
 export function isLocalEndpoint(url: string): boolean {

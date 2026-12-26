@@ -112,5 +112,22 @@ export const main: Dict = {
   'Belum ada rilis publik yang bisa diperiksa.': 'No public release is available to check yet.',
   'Gagal memeriksa pembaruan.': 'Failed to check for updates.',
   'Gagal mengunduh pembaruan.': 'Failed to download the update.',
-  'Berkas pembaruan sudah tidak ada di folder Unduhan.': 'The downloaded update file is no longer in Downloads.'
+  'Berkas pembaruan sudah tidak ada di folder Unduhan.': 'The downloaded update file is no longer in Downloads.',
+  'Token Hugging Face kosong.': 'The Hugging Face token is empty.',
+  'Kunci API Whisper kosong.': 'The Whisper API key is empty.',
+  'penyelaras AI': 'AI aligner',
+  '{label} tersimpan tapi tidak bisa dibuka lagi. Masukkan ulang di Pengaturan.': '{label} is saved but can no longer be read. Enter it again in Settings.',
+  'Kunci AI': 'AI key',
+  'Token Hugging Face': 'Hugging Face token',
+  'Kunci API Whisper': 'Whisper API key',
+  'Tidak dapat terhubung ke layanan Whisper API ({url}). Periksa koneksi dan alamat server.': 'Could not connect to the Whisper API ({url}). Check your connection and server address.',
+  'Whisper API menolak permintaan (HTTP {status}). {detail}': 'Whisper API rejected the request (HTTP {status}). {detail}',
+  'Balasan Whisper API tidak dapat dibaca sebagai JSON.': 'The Whisper API response could not be read as JSON.',
+  'Kunci API Whisper belum diatur. Buka Pengaturan > Penyelaras AI untuk menambahkannya.': 'The Whisper API key is not set. Open Settings > AI aligner to add it.',
+  'Menyiapkan audio untuk Whisper…': 'Preparing audio for Whisper…',
+  'Mentranskripsi audio lewat Whisper ({model})…': 'Transcribing audio with Whisper ({model})…',
+  'Mentranskripsi bagian {i} dari {n}…': 'Transcribing part {i} of {n}…',
+  'Mencocokkan transkrip ke ayat…': 'Matching transcript to verses…',
+  'Surah belum terdeteksi otomatis oleh Whisper. Pilih surah pada informasi proyek lalu coba lagi.': 'Whisper could not auto-detect the surah. Select a surah in the project settings and try again.',
+  'Surah terdeteksi otomatis: {name}.': 'Auto-detected surah: {name}.'
 }

@@ -32,7 +32,7 @@ export async function fitContext(project: Project): Promise<FitContext> {
     project.dua ? Promise.resolve([]) : loadSurahs()
   ])
   const verses = { ...quranVerses, ...duaVerses(project.dua) }
-  await ensureFonts('studio://fonts/', fontSpecs(project.script, verses))
+  await ensureFonts('studio://fonts/', fontSpecs(project.script, verses, project.style))
   const surah = surahs.find((s) => s.id === project.surah) ?? null
   const { width, height } = canvasSize(project.aspect, 1080)
   const unit = Math.min(width, height)

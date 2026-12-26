@@ -29,7 +29,19 @@ translation is the Kemenag edition.
 | --- | --- | --- |
 | `assets/fonts/quran/LPMQ.ttf` | Lajnah Pentashihan Mushaf Al-Qur'an (Kemenag RI) — Mushaf Standar Indonesia | Permission to use the standard Kemenag mushaf (bundling confirmed by the product owner) |
 | `assets/fonts/quran/Amiri-Regular.ttf`, `assets/fonts/quran/Amiri-Bold.ttf` | Khaled Hosny, Amiri Font Project — <https://github.com/aliftype/amiri> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/quran/Hafs.ttf` | King Fahd Glorious Quran Printing Complex (KFGQPC) — HafsEx1 Uthmanic Script | KFGQPC EULA (free to use and distribute without sale or modification) |
+| `assets/fonts/quran/ScheherazadeNew-Regular.ttf` | SIL International — <https://github.com/silnrsi/font-scheherazade> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/quran/ArefRuqaa-Bold.ttf` | Khaled Hosny, Aref Ruqaa — <https://github.com/aliftype/aref-ruqaa> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/quran/ReemKufi-Variable.ttf` | Khaled Hosny, Reem Kufi — <https://github.com/aliftype/reem-kufi> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/quran/Basmalah-1-to-122.ttf` | Ahmed Alaa Elgharib (`@quranfont`) — Elgharib Al-Basmala | Free font ("This Font Is FREE" in font metadata) |
+| `assets/fonts/quran/Surahs.ttf` | Ahmed Alaa Elgharib (`@quranfont`) — Elgharib Surah Name V4 | Free font (credited to `@Am9li9` / `@quranfont`) |
 | `assets/fonts/ui/Inter-Variable.ttf` | The Inter Project Authors — <https://github.com/rsms/inter> (Latin subset via `@fontsource-variable/inter`) | SIL Open Font License 1.1 (OFL-1.1); see `assets/fonts/ui/OFL-Inter.txt` |
+| `assets/fonts/ui/PlusJakartaSans-Variable.ttf` | Tokotype — <https://github.com/tokotype/PlusJakartaSans> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/ui/Poppins-Regular.ttf` | Indian Type Foundry — <https://github.com/itfoundry/Poppins> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/ui/Nunito-Variable.ttf` | Vernon Adams / Cyreal — <https://github.com/googlefonts/nunito> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/ui/Lora-Variable.ttf` | Cyreal — <https://github.com/cyrealtype/Lora-Cyrillic> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/ui/Merriweather-Variable.ttf` | Sorkin Type — <https://github.com/SorkinType/Merriweather> | SIL Open Font License 1.1 (OFL-1.1) |
+| `assets/fonts/ui/PlayfairDisplay-Variable.ttf` | Claus Eggers Sørensen — <https://github.com/clauseggers/Playfair-Display> | SIL Open Font License 1.1 (OFL-1.1) |
 
 ### Ambient audio loops
 

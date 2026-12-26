@@ -10,7 +10,19 @@ import { registerPublishIpc } from './publish'
 import { registerQuranIpc } from './quran'
 import { registerRepurposeIpc } from './repurpose'
 import { bundle, createProject, duplicateProject, listProjects, recentExportJobs, removeProject, saveProject } from './repo'
-import { aiKeyStatus, clearAiKey, getSettings, setAiKey, setSettings } from './settings'
+import {
+  aiKeyStatus,
+  alignerTokenStatus,
+  clearAiKey,
+  clearAlignerToken,
+  clearWhisperKey,
+  getSettings,
+  setAiKey,
+  setAlignerToken,
+  setSettings,
+  setWhisperKey,
+  whisperKeyStatus
+} from './settings'
 import { registerSourcesIpc } from './sources'
 import { registerAmbientIpc } from './ambient'
 import { registerSpectrumIpc } from './spectrum'
@@ -52,6 +64,26 @@ export function registerIpc(): void {
   handle('settings', 'clearAiKey', () => {
     clearAiKey()
     return aiKeyStatus()
+  })
+  handle('settings', 'alignerToken', () => alignerTokenStatus())
+  handle('settings', 'setAlignerToken', (token) => {
+    if (!token.trim()) throw new Error(t('Token Hugging Face kosong.'))
+    setAlignerToken(token.trim())
+    return alignerTokenStatus()
+  })
+  handle('settings', 'clearAlignerToken', () => {
+    clearAlignerToken()
+    return alignerTokenStatus()
+  })
+  handle('settings', 'whisperKey', () => whisperKeyStatus())
+  handle('settings', 'setWhisperKey', (key) => {
+    if (!key.trim()) throw new Error(t('Kunci API Whisper kosong.'))
+    setWhisperKey(key.trim())
+    return whisperKeyStatus()
+  })
+  handle('settings', 'clearWhisperKey', () => {
+    clearWhisperKey()
+    return whisperKeyStatus()
   })
   handle('settings', 'testAi', () => testAi())
   handle('settings', 'cliStatus', () => cliStatus(true))

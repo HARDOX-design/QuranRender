@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.0
+
+- **Header kanan proyek lebih ringkas:** tombol `Repurpose`, `Thumbnail`, dan `Publikasi` kini dikelompokkan dalam dropdown **Alat** di header proyek, dan pil status render memakai mode ringkas (`compact`) agar header tetap lega meski ada antrean render batch.
+- **Nomor ayat Arab di akhir ayat:** menambahkan opsi **Nomor ayat Arab** (terpisah dari **Rujukan ayat (Latin)**) yang menampilkan ornamen akhir ayat (`۝١` atau glif halaman QPC) pada segmen terakhir setiap ayat lengkap tanpa mengubah penomoran kata kanonis.
+- **Font Arab, kaligrafi Basmalah, gaya Nama Surah, dan font Terjemahan baru (lisensi aman):**
+  - Mengeluarkan font non-komersial (`Surahs2.ttf`, `IndoPak.ttf`) dan menggantinya dengan font berlisensi **SIL OFL 1.1** (`Scheherazade New`, `Aref Ruqaa`, `Reem Kufi`), serta menambahkan `Hafs.ttf`, `Basmalah-1-to-122.ttf`, dan `Surahs.ttf`.
+  - Menambahkan pemilih **Huruf Arab** (untuk Kemenag/Uthmani), gaya **Kaligrafi Basmalah** (`1–122` dengan pratinjau visual langsung di segmen basmalah), dan **Gaya/Ukuran Nama Surah** (`Klasik Amiri`, `Kaligrafi Surah`, `Khat Ruqaa`, `Khat Kufi`).
+  - Menambahkan 6 font terjemahan OFL baru (total 8): `Plus Jakarta Sans`, `Poppins`, `Nunito`, `Lora`, `Merriweather`, dan `Playfair Display`.
+- **Overlay Live Stream Now:** menambahkan overlay baru **Live Stream** dengan titik merah berkedip dan cincin *pulse* yang murni mengikuti nomor frame (identik di pratinjau dan hasil ekspor), dengan 2 gaya (`Kaca gelap` & `Merah solid`).
+- **Akselerasi GPU & Mode Streaming YouTube:**
+  - Menambahkan pilihan **Akselerasi encoder** (`Otomatis (GPU)` vs `CPU (x264)`) dengan deteksi nyata 1-frame FFmpeg (`h264_videotoolbox` di macOS; `h264_nvenc` / `h264_qsv` / `h264_amf` di Windows) serta fallback otomatis jujur ke `CPU (x264)`.
+  - Menambahkan **Mode streaming YouTube** di dialog Ekspor & Ekspor batch yang mengunci 1080p penuh, 30 fps, keyframe tepat tiap 2 detik (60 frame / `-g 60 -force_key_frames`), audio 48 kHz, dan `+faststart`.
+- **Alternatif Sinkron Otomatis (AI):**
+  - Menambahkan dukungan **URL Server QUA kustom** dan **Token Hugging Face** (terenkripsi di Keychain) agar pengguna dapat memakai duplikat Space pribadi atau server lokal jika HF Space publik sedang sibuk/tidak aktif.
+  - Menambahkan cadangan **Whisper API (Groq / OpenAI) + Pencocokan Lokal** (`src/shared/whisperAlign.ts`) yang menjaga teks Al-Qur'an tetap 100% verbatim dari `quran.db`.
+
 ## 0.15.0
 
 - **Repurpose & AI Shorts:** menambahkan menu **Repurpose** di header proyek dan daftar proyek Beranda untuk mengubah video tilawah panjang menjadi beberapa proyek **Shorts/Reels** (`9:16`, `1:1`, atau `16:9`) secara otomatis. AI memilih momen paling berkesan dari terjemahan dan jeda alami (mendukung API maupun AI CLI, lengkap dengan mode **Otomatis (tanpa AI)** berbasis batas ayat utuh), tanpa pernah mengirim atau mengubah teks Arab.

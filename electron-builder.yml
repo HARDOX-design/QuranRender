@@ -18,9 +18,11 @@ extraResources:
     to: ambient
     filter:
       - '*.m4a'
-  # The export render loads Inter from the same fonts folder (paths.uiFontPath).
-  - from: assets/fonts/ui/Inter-Variable.ttf
-    to: fonts/Inter-Variable.ttf
+  # The export render loads Inter and translation fonts from the same fonts folder (paths.uiFontsDir).
+  - from: assets/fonts/ui
+    to: fonts
+    filter:
+      - '*.ttf'
   - from: resources-gen/remotion-bundle
     to: remotion/bundle
   - from: node_modules/.remotion/chrome-headless-shell

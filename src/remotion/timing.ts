@@ -1,12 +1,30 @@
 import { segmentVerseKey } from '../shared/dua'
-import type { Segment, Verse, WordTiming } from '../shared/types'
+import { BASMALAH_GLYPH_MAX } from '../shared/style'
+import type { ArabicScript, Segment, Verse, WordTiming } from '../shared/types'
 
 export const ISTIADZAH = 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ'
+
+const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩'
+
+/** Converts Western digits in `n` to Arabic-Indic digits (e.g. 12 -> "١٢"). */
+export const toArabicIndic = (n: number): string => String(Math.max(0, Math.floor(n))).replace(/\d/g, (d) => ARABIC_INDIC[Number(d)])
+
+/** End-of-ayah ornament glyph for `verse`: QPC uses its own per-page glyph, other scripts use U+06DD + Arabic-Indic digits. */
+export function arabicAyahEnd(verse: Verse, script: ArabicScript): string {
+  if (script === 'qpc' && verse.end) return verse.end
+  return `\u06DD${toArabicIndic(verse.ayah)}`
+}
 
 /** One drawn word: its text plus every canonical word it stands for (joined slots ride along with the word before). */
 export interface DisplayWord {
   text: string
   idxs: number[]
+}
+
+export interface SegmentWordOptions {
+  script?: ArabicScript
+  showArabicAyahNumber?: boolean
+  basmalahCalligraphy?: number | null
 }
 
 /** The segment on screen at `t`; the later one wins where two overlap. Gaps return null. */
@@ -17,9 +35,13 @@ export function activeSegment(segments: ReadonlyArray<Segment>, t: number): Segm
 }
 
 /** Words a segment shows, plus the verse they came from (for QPC page fonts). */
-export function segmentWords(seg: Segment, verses: Record<string, Verse>): { words: DisplayWord[]; verse: Verse | null } {
+export function segmentWords(seg: Segment, verses: Record<string, Verse>, opts?: SegmentWordOptions): { words: DisplayWord[]; verse: Verse | null } {
   if (seg.kind === 'istiadzah') return { words: ISTIADZAH.split(' ').map((text, i) => ({ text, idxs: [i + 1] })), verse: null }
   const verse = verses[segmentVerseKey(seg)]
+  if (seg.kind === 'basmalah' && opts?.basmalahCalligraphy != null) {
+    const idx = Math.min(BASMALAH_GLYPH_MAX, Math.max(1, Math.round(opts.basmalahCalligraphy)))
+    return { words: [{ text: String(idx), idxs: [] }], verse: verse ?? null }
+  }
   if (!verse) return { words: [], verse: null }
   const all = seg.kind === 'basmalah' || seg.wordFrom < 1
   const from = all ? 1 : seg.wordFrom
@@ -29,6 +51,12 @@ export function segmentWords(seg: Segment, verses: Record<string, Verse>): { wor
     const text = verse.words[i - 1] ?? ''
     if (text === '' && words.length > 0) words[words.length - 1].idxs.push(i)
     else if (text !== '') words.push({ text, idxs: [i] })
+  }
+  // Only append the ornate end marker on the final piece of an ayah, riding the last word's highlight slot.
+  if (seg.kind === 'ayah' && opts?.showArabicAyahNumber && (all || to >= verse.words.length) && words.length > 0) {
+    const marker = arabicAyahEnd(verse, opts.script ?? 'kemenag')
+    const lastIdxs = words[words.length - 1].idxs
+    words.push({ text: marker, idxs: [...lastIdxs] })
   }
   return { words, verse }
 }

@@ -4,6 +4,8 @@
  */
 export interface StyleSettings {
   presetId: string
+  /** Optional Arabic typeface override for non-QPC scripts ('auto' follows the project script). */
+  arabicFont?: ArabicFont
   arabicSize: number
   arabicColor: string
   /** Karaoke: how the word being recited stands out. box: a soft rounded patch behind the word. */
@@ -34,18 +36,57 @@ export interface StyleSettings {
   separatorWidth: number
   showTranslation: boolean
   showSurahName: boolean
+  /** Typeface / calligraphy style for the top surah name header. */
+  surahNameStyle?: SurahNameStyle
+  /** Size of the top surah name header as a fraction of the canvas short side. */
+  surahNameSize?: number
+  /** How `basmalah` segments render: plain verse font (with karaoke) or Elgharib calligraphic ligature. */
+  basmalahStyle?: BasmalahStyle
+  /** Calligraphic glyph index (1..122) in Basmalah-1-to-122.ttf when `basmalahStyle === 'calligraphy'`. */
+  basmalahGlyph?: number
+  /** Draw an ornate Arabic ayah-end marker (e.g. ۝١ or QPC end glyph) at the end of a complete ayah. */
+  showArabicAyahNumber?: boolean
   showReciter: boolean
   showReference: boolean
   /** Fade between segments, ms. */
   fadeMs: number
 }
 
-export type TranslationFont = 'Inter' | 'Amiri'
-export const TRANSLATION_FONTS: TranslationFont[] = ['Inter', 'Amiri']
+export type ArabicFont = 'auto' | 'lpmq' | 'hafs' | 'scheherazade' | 'amiri'
+export const ARABIC_FONTS: ArabicFont[] = ['auto', 'lpmq', 'hafs', 'scheherazade', 'amiri']
+
+export type SurahNameStyle = 'amiri' | 'calligraphy' | 'ruqaa' | 'kufi'
+export const SURAH_NAME_STYLES: SurahNameStyle[] = ['amiri', 'calligraphy', 'ruqaa', 'kufi']
+
+export type BasmalahStyle = 'text' | 'calligraphy'
+export const BASMALAH_STYLES: BasmalahStyle[] = ['text', 'calligraphy']
+export const BASMALAH_GLYPH_MAX = 122
+
+export type TranslationFont =
+  | 'Inter'
+  | 'Plus Jakarta Sans'
+  | 'Poppins'
+  | 'Nunito'
+  | 'Amiri'
+  | 'Lora'
+  | 'Merriweather'
+  | 'Playfair Display'
+
+export const TRANSLATION_FONTS: TranslationFont[] = [
+  'Inter',
+  'Plus Jakarta Sans',
+  'Poppins',
+  'Nunito',
+  'Amiri',
+  'Lora',
+  'Merriweather',
+  'Playfair Display'
+]
 
 /** Same values as the 'hening' preset. */
 export const DEFAULT_STYLE: StyleSettings = {
   presetId: 'hening',
+  arabicFont: 'auto',
   arabicSize: 0.09,
   arabicColor: '#E5E7EB',
   highlight: 'color',
@@ -67,6 +108,11 @@ export const DEFAULT_STYLE: StyleSettings = {
   separatorWidth: 0.6,
   showTranslation: true,
   showSurahName: false,
+  surahNameStyle: 'amiri',
+  surahNameSize: 0.055,
+  basmalahStyle: 'text',
+  basmalahGlyph: 1,
+  showArabicAyahNumber: false,
   showReciter: false,
   showReference: true,
   fadeMs: 300

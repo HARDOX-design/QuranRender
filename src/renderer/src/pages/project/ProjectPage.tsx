@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { advanceStatus, type Project, type Step } from '@shared/types'
 import { msg, t } from '@shared/i18n'
 import { Icon } from '../../components/ui'
@@ -37,7 +37,25 @@ export function ProjectPage({ id }: { id: string }) {
   const saveState = useProject((s) => s.saveState)
   const saveError = useProject((s) => s.saveError)
   const [exportOpen, setExportOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsRef = useRef<HTMLDivElement>(null)
   const [dialog, setDialog] = useState<'thumbnail' | 'publish' | 'repurpose' | null>(null)
+
+  useEffect(() => {
+    if (!toolsOpen) return
+    const onPointer = (e: PointerEvent) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) setToolsOpen(false)
+    }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setToolsOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [toolsOpen])
 
   useEffect(() => {
     void window.api.projects.get(id).then(
@@ -129,28 +147,65 @@ export function ProjectPage({ id }: { id: string }) {
           })}
         </ol>
         <div className="r">
-          <RenderStatusPill />
-          <button
-            type="button"
-            className="qr-btn qr-btn--ghost"
-            disabled={!project.sourceAssetId || project.segments.length === 0}
-            onClick={() => void useProject.getState().flush().then(() => setDialog('repurpose'))}
-          >
-            <Icon name="scissors" />
-            {t('Repurpose')}
-          </button>
-          <button type="button" className="qr-btn qr-btn--ghost" onClick={() => setDialog('thumbnail')}>
-            <Icon name="image" />
-            Thumbnail
-          </button>
-          <button type="button" className="qr-btn qr-btn--ghost" onClick={() => setDialog('publish')}>
-            <Icon name="clipboard-check" />
-            {t('Publikasi')}
-          </button>
+          <RenderStatusPill compact />
+          <div className="hd-menu" ref={toolsRef}>
+            <button
+              type="button"
+              className="qr-btn qr-btn--ghost"
+              aria-haspopup="menu"
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen((v) => !v)}
+            >
+              <span>{t('Alat')}</span>
+              <Icon name="chevron-down" size="sm" />
+            </button>
+            {toolsOpen && (
+              <div className="hd-menu__pop" role="menu" aria-label={t('Alat proyek')}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hd-menu__item"
+                  disabled={!project.sourceAssetId || project.segments.length === 0}
+                  onClick={() => {
+                    setToolsOpen(false)
+                    void useProject.getState().flush().then(() => setDialog('repurpose'))
+                  }}
+                >
+                  <Icon name="scissors" size="sm" />
+                  <span>{t('Repurpose')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hd-menu__item"
+                  onClick={() => {
+                    setToolsOpen(false)
+                    setDialog('thumbnail')
+                  }}
+                >
+                  <Icon name="image" size="sm" />
+                  <span>Thumbnail</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hd-menu__item"
+                  onClick={() => {
+                    setToolsOpen(false)
+                    setDialog('publish')
+                  }}
+                >
+                  <Icon name="clipboard-check" size="sm" />
+                  <span>{t('Publikasi')}</span>
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="qr-btn qr-btn--ghost qr-btn--icon"
             aria-label={t('Pengaturan')}
+            title={t('Pengaturan')}
             onClick={() => void useProject.getState().flush().then(() => go({ name: 'settings', back: { name: 'project', id } }))}
           >
             <Icon name="settings" />

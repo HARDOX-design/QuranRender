@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { t } from '@shared/i18n'
 import { formatTime, rangeLengthMs, resolveRangeInput } from '@shared/exportRange'
-import { estimateRenderMs, useChunks, type AfterExport, type RenderMode } from '@shared/renderPlan'
+import { STREAMING_FPS, STREAMING_HEIGHT, estimateRenderMs, useChunks, type AfterExport, type GpuEncoderInfo, type RenderMode, type VideoEncoder } from '@shared/renderPlan'
 import type { ExportOptions, PolicyIssue } from '@shared/types'
 import { canvasSize } from '@shared/video'
 import { ErrorAlert, Icon, JobProgress, Segmented, Sheet } from '../../components/ui'
@@ -27,6 +27,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const projectId = useProject((s) => s.project!.id)
   const [height, setHeight] = useState<Height>(1080)
   const [fps, setFps] = useState<Fps>(30)
+  const [streaming, setStreaming] = useState(false)
+  const [encoder, setEncoder] = useState<VideoEncoder>('auto')
+  const [gpu, setGpu] = useState<GpuEncoderInfo | null>(null)
   const [mode, setMode] = useState<RenderMode>('auto')
   const [after, setAfter] = useState<AfterExport>('none')
   const [fresh, setFresh] = useState(false)
@@ -46,7 +49,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [starting, setStarting] = useState(false)
   const activeJob = useProject((s) => Object.values(s.jobs).find((j) => j.kind === 'export' && (j.status === 'queued' || j.status === 'running')) ?? null)
   const job = useProject((s) => (jobId ? (s.jobs[jobId] ?? null) : activeJob))
-  const ids = { res: useId(), fps: useId(), mode: useId(), after: useId(), folder: useId(), issues: useId() }
+  const ids = { res: useId(), fps: useId(), stream: useId(), enc: useId(), mode: useId(), after: useId(), folder: useId(), issues: useId() }
   const sourceMs = source?.durationMs ?? 0
   const [rangeInput, setRangeInput] = useState<RangeInput>({ scope: 'all', fromText: '0:00', toText: '' })
   // The end field starts at the end of the recording once its length is known.
@@ -54,11 +57,13 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const resolved = rangeInput.scope === 'range' ? resolveRangeInput(rangeInput.fromText, toText, sourceMs) : { range: null, problem: null }
   const range = resolved.range
   const rangeKey = range ? `${range.fromMs}-${range.toMs}` : ''
+  const effHeight: Height = streaming ? STREAMING_HEIGHT : height
+  const effFps: Fps = streaming ? STREAMING_FPS : fps
   // The length of the video being made: what the time estimate, the render mode and the sizes follow.
-  const durationMs = range ? rangeLengthMs(range, sourceMs, fps) : sourceMs
-  const size = canvasSize(project.aspect, height)
+  const durationMs = range ? rangeLengthMs(range, sourceMs, effFps) : sourceMs
+  const size = canvasSize(project.aspect, effHeight)
   const chunked = useChunks(mode, durationMs)
-  const estimateMs = durationMs > 0 ? estimateRenderMs({ durationMs, fps, width: size.width, height: size.height, motion: project.background.kind === 'motion', msPerMpFrame: speed }) : null
+  const estimateMs = durationMs > 0 ? estimateRenderMs({ durationMs, fps: effFps, width: size.width, height: size.height, motion: project.background.kind === 'motion', msPerMpFrame: speed }) : null
 
   const runCheck = async (): Promise<void> => {
     // A range that is wrong cannot be checked; the field says what is wrong with it.
@@ -91,6 +96,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     window.api.exporter.defaultFolder().then(setFolder, (e) => toast('error', errorText(e)))
     window.api.settings.get().then((st) => setSpeed(st.renderMsPerMpFrame), () => undefined)
+    window.api.exporter.gpuInfo().then(setGpu, () => setGpu({ available: false, encoder: null, label: 'CPU (x264)' }))
   }, [projectId])
 
   // Checked on open and whenever the stretch changes (only its own segments can hold the export back); "Periksa ulang" repeats it.
@@ -106,7 +112,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       return
     }
     let live = true
-    window.api.exporter.partial({ projectId, height, fps, mode, after, fresh: false, range, folder, srt, vtt, chapters }).then(
+    window.api.exporter.partial({ projectId, height: effHeight, fps: effFps, mode, encoder, streaming, after, fresh: false, range, folder, srt, vtt, chapters }).then(
       (r) => live && setPartial(r),
       () => live && setPartial(null)
     )
@@ -114,7 +120,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       live = false
     }
     // The pieces depend on the video's settings only, not on the files chosen to go with it.
-  }, [projectId, height, fps, mode, chunked, rangeKey])
+  }, [projectId, effHeight, effFps, mode, encoder, streaming, chunked, rangeKey])
 
   const pickFolder = async (): Promise<void> => {
     try {
@@ -129,7 +135,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setStarting(true)
     try {
       await useProject.getState().flush()
-      const j = await window.api.exporter.start({ projectId, height, fps, mode, after, fresh, range, folder, srt, vtt, chapters })
+      const j = await window.api.exporter.start({ projectId, height: effHeight, fps: effFps, mode, encoder, streaming, after, fresh, range, folder, srt, vtt, chapters })
       useProject.getState().upsertJob(j)
       setJobId(j.id)
     } catch (e) {
@@ -185,20 +191,46 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           range={range}
           problem={resolved.problem}
           durationMs={sourceMs}
-          fps={fps}
+          fps={effFps}
           segments={project.segments}
           overlays={project.overlays}
           disabled={busy}
         />
+        <div className="qr-fieldset">
+          <div className="ed-row ed-row--switch">
+            <label className="qr-label" htmlFor={ids.stream}>
+              {t('Mode streaming YouTube')}
+            </label>
+            <input
+              id={ids.stream}
+              type="checkbox"
+              role="switch"
+              className="qr-switch"
+              checked={streaming}
+              disabled={busy}
+              onChange={(e) => {
+                const on = e.target.checked
+                setStreaming(on)
+                if (on) {
+                  setHeight(STREAMING_HEIGHT)
+                  setFps(STREAMING_FPS)
+                }
+              }}
+            />
+          </div>
+          <span className="qr-help">
+            {t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame) agar aman untuk siaran langsung YouTube.')}
+          </span>
+        </div>
         <div className="qr-fieldset">
           <span className="qr-label" id={ids.res}>
             {t('Resolusi')}
           </span>
           <Segmented<`${Height}`>
             labelledBy={ids.res}
-            value={`${height}`}
+            value={`${effHeight}`}
             onChange={(v) => setHeight(Number(v) as Height)}
-            options={HEIGHTS.map((h) => ({ ...h, disabled: busy }))}
+            options={HEIGHTS.map((h) => ({ ...h, disabled: busy || streaming }))}
           />
         </div>
         <div className="qr-fieldset">
@@ -207,11 +239,34 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </span>
           <Segmented<`${Fps}`>
             labelledBy={ids.fps}
-            value={`${fps}`}
+            value={`${effFps}`}
             onChange={(v) => setFps(Number(v) as Fps)}
-            options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f} fps`, disabled: busy }))}
+            options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f} fps`, disabled: busy || streaming }))}
           />
           <span className="qr-help">{t('Lebih sedikit bingkai membuat render lebih cepat; sorotan kata jadi kurang halus. 24 fps umum untuk video tilawah.')}</span>
+        </div>
+        <div className="qr-fieldset">
+          <span className="qr-label" id={ids.enc}>
+            {t('Akselerasi encoder')}
+          </span>
+          <Segmented<VideoEncoder>
+            labelledBy={ids.enc}
+            value={encoder}
+            onChange={setEncoder}
+            options={[
+              { value: 'auto', label: t('Otomatis (GPU)'), disabled: busy },
+              { value: 'cpu', label: 'CPU (x264)', disabled: busy }
+            ]}
+          />
+          <span className="qr-help">
+            {encoder === 'cpu'
+              ? t('Memakai CPU (x264) dengan mutu CRF 18.')
+              : gpu === null
+                ? t('Memeriksa encoder GPU…')
+                : gpu.available
+                  ? t('Encoder terdeteksi: {label}. Mempercepat tahap encoding video panjang.', { label: gpu.label })
+                  : t('GPU encoder tidak terdeteksi, memakai CPU (x264).')}
+          </span>
         </div>
         <div className="qr-fieldset">
           <span className="qr-label" id={ids.mode}>

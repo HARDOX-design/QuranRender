@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { msg, t } from '@shared/i18n'
-import { CTA_DEFAULT_TEXT, ctaDefaultText } from '@shared/overlay'
+import { CTA_DEFAULT_TEXT, LIVE_DEFAULT_TEXT, ctaDefaultText } from '@shared/overlay'
 import { PROMPT_DEFAULTS, PROMPT_MIN_SHOW_MS } from '@shared/subscribe'
 import type { Aspect, Overlay } from '@shared/types'
 import { SAFE_AREA } from '@video/common'
@@ -21,7 +21,8 @@ const SIZE_CONTROL: Record<Overlay['kind'], { label: string; min: number; max: n
   cta: { label: msg('Ukuran'), min: 0.015, max: 0.07, step: 0.002 },
   progress: { label: msg('Tebal'), min: 0.002, max: 0.02, step: 0.001, format: (v) => `${(v * 100).toFixed(1)}%` },
   visualizer: { label: msg('Tinggi'), min: 0.02, max: 0.25, step: 0.005 },
-  prompt: { label: msg('Ukuran'), min: 0.02, max: 0.07, step: 0.002 }
+  prompt: { label: msg('Ukuran'), min: 0.02, max: 0.07, step: 0.002 },
+  live: { label: msg('Ukuran'), min: 0.014, max: 0.06, step: 0.002 }
 }
 
 const COLOR_LABEL: Partial<Record<Overlay['kind'], string>> = {
@@ -30,7 +31,8 @@ const COLOR_LABEL: Partial<Record<Overlay['kind'], string>> = {
   text: msg('Warna'),
   progress: msg('Warna'),
   visualizer: msg('Warna'),
-  prompt: msg('Warna tombol')
+  prompt: msg('Warna tombol'),
+  live: msg('Warna aksen')
 }
 
 /** Button colours of the subscribe and follow prompts: plain red and blue, not a platform's brand colours. */
@@ -52,7 +54,7 @@ function OverlayForm({ o, durationMs }: { o: Overlay; durationMs: number }) {
   const textId = useId()
   const reciter = useProject((s) => s.project!.reciter)
   const size = SIZE_CONTROL[o.kind]
-  const hasText = o.kind === 'text' || o.kind === 'cta' || o.kind === 'prompt'
+  const hasText = o.kind === 'text' || o.kind === 'cta' || o.kind === 'prompt' || o.kind === 'live'
   const cycle = o.cycle ?? PROMPT_DEFAULTS
   return (
     <>
@@ -65,12 +67,31 @@ function OverlayForm({ o, durationMs }: { o: Overlay; durationMs: number }) {
             <input
               id={textId}
               value={o.text}
-              maxLength={o.kind === 'cta' ? 60 : undefined}
-              placeholder={o.kind === 'cta' ? ctaDefaultText() : o.kind === 'prompt' ? '@namakanal' : undefined}
+              maxLength={o.kind === 'cta' ? 60 : o.kind === 'live' ? 40 : undefined}
+              placeholder={o.kind === 'cta' ? ctaDefaultText() : o.kind === 'prompt' ? '@namakanal' : o.kind === 'live' ? LIVE_DEFAULT_TEXT : undefined}
               onChange={(e) => setOverlay(o.id, { text: e.target.value }, `ovText${o.id}`)}
             />
           </span>
         </div>
+      )}
+      {o.kind === 'live' && (
+        <>
+          <div className="qr-fieldset">
+            <span className="qr-label" id={`${startId}-live`}>
+              {t('Gaya')}
+            </span>
+            <Segmented
+              labelledBy={`${startId}-live`}
+              value={o.variant === 'solid' ? 'solid' : 'glass'}
+              onChange={(variant) => setOverlay(o.id, { variant, color: variant === 'solid' && o.color === '#EF4444' ? '#DC2626' : variant === 'glass' && o.color === '#DC2626' ? '#EF4444' : o.color })}
+              options={[
+                { value: 'glass', label: t('Kaca gelap') },
+                { value: 'solid', label: t('Merah solid') }
+              ]}
+            />
+          </div>
+          <p className="pn-note">{t('Titik merah berkedip halus otomatis mengikuti waktu video, sama persis di pratinjau dan hasil ekspor.')}</p>
+        </>
       )}
       {o.kind === 'qari' && (
         <p className="pn-note">{reciter.trim() ? t('Nama qari dan surah diambil dari proyek ini.') : t('Nama qari belum diisi, jadi overlay ini belum tampil. Silakan isi di langkah 1 Sumber.')}</p>
@@ -192,6 +213,20 @@ export function OverlayPanel({ selectedId, onSelect, durationMs }: { selectedId:
       { kind: 'prompt', variant, text: '', assetId: null, x: 0.5, y: safe.top + 0.07, size: layout.cta.size, color: PROMPT_COLOR[variant], opacity: 1, cycle: { ...PROMPT_DEFAULTS } },
       { startMs: Math.min(8000, Math.max(0, durationMs - PROMPT_DEFAULTS.showMs)), endMs: null }
     )
+  const addLive = () =>
+    add({
+      kind: 'live',
+      variant: 'glass',
+      text: LIVE_DEFAULT_TEXT,
+      assetId: null,
+      x: safe.side,
+      y: safe.top,
+      anchorX: 0,
+      anchorY: 0,
+      size: project.aspect === '16:9' ? 0.018 : 0.032,
+      color: '#EF4444',
+      opacity: 1
+    })
   const remove = (id: string) => {
     useProject.getState().update({ overlays: project.overlays.filter((o) => o.id !== id) })
     if (id === selectedId) onSelect(null)
@@ -234,6 +269,10 @@ export function OverlayPanel({ selectedId, onSelect, durationMs }: { selectedId:
           <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => addPrompt('follow')}>
             <Icon name="plus" size="sm" />
             Follow
+          </button>
+          <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={addLive}>
+            <Icon name="radio" size="sm" />
+            {t('Live Stream')}
           </button>
         </div>
         {project.overlays.length === 0 && <p className="pn-note">{t('Belum ada overlay. Gunakan untuk logo, nama channel, atau tulisan singkat.')}</p>}

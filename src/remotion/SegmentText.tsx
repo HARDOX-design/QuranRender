@@ -27,8 +27,9 @@ export function SegmentText({ project, verses, surah, width, height, seg, t, uni
   )
   const { words, showTr, maxW, regionTop, regionBottom, boxPad, boxed, banded } = layout
 
+  const isBasmalahCalligraphy = seg.kind === 'basmalah' && style.basmalahStyle === 'calligraphy'
   const opacity = fadeAt(t, seg.startMs, seg.endMs, style.fadeMs)
-  const weights = style.highlight === 'none' ? null : wordWeights(words, seg.words, t, seg.endMs)
+  const weights = style.highlight === 'none' || isBasmalahCalligraphy ? null : wordWeights(words, seg.words, t, seg.endMs)
 
   const top =
     style.position === 'top'
@@ -72,8 +73,8 @@ export function SegmentText({ project, verses, surah, width, height, seg, t, uni
               {l.lines.map((line, li) => (
                 <div
                   key={li}
-                  dir={isAr ? 'rtl' : 'auto'}
-                  lang={isAr ? 'ar' : undefined}
+                  dir={isAr ? (isBasmalahCalligraphy ? 'ltr' : 'rtl') : 'auto'}
+                  lang={isAr && !isBasmalahCalligraphy ? 'ar' : undefined}
                   style={{
                     display: 'flex',
                     justifyContent: 'center',
@@ -83,6 +84,7 @@ export function SegmentText({ project, verses, surah, width, height, seg, t, uni
                     fontSize: l.size,
                     fontFamily: block.runs[0]?.family,
                     fontWeight: block.runs[0]?.weight ?? 400,
+                    fontFeatureSettings: isAr && isBasmalahCalligraphy ? '"liga" 1' : undefined,
                     color: isAr ? style.arabicColor : style.translationColor,
                     opacity: !isAr && !isTr ? 0.75 : 1,
                     textShadow: style.shadow ? textShadow(unit) : undefined

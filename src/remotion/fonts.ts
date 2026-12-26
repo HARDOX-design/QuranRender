@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment } from 'remotion'
+import type { StyleSettings, TranslationFont } from '../shared/style'
 import type { ArabicScript, Verse } from '../shared/types'
 import { resetMeasurements } from './layout'
 
@@ -7,8 +8,20 @@ import { resetMeasurements } from './layout'
 export const FAMILY = {
   lpmq: 'QV LPMQ',
   uthmani: 'QV Uthmani',
+  hafs: 'QV Hafs',
+  scheherazade: 'QV Scheherazade',
+  basmalah: 'QV Basmalah',
+  surahs: 'QV Surahs',
+  ruqaa: 'QV Ruqaa',
+  kufi: 'QV Kufi',
   amiri: 'QV Amiri',
-  inter: 'QV Inter'
+  inter: 'QV Inter',
+  plusJakarta: 'QV Plus Jakarta Sans',
+  poppins: 'QV Poppins',
+  nunito: 'QV Nunito',
+  lora: 'QV Lora',
+  merriweather: 'QV Merriweather',
+  playfair: 'QV Playfair Display'
 } as const
 
 export const qpcFamily = (page: number): string => `QPC-p${page}`
@@ -20,8 +33,19 @@ export interface FontSpec {
   weight?: string
 }
 
-/** Every face a video in `script` may draw with. */
-export function fontSpecs(script: ArabicScript, verses: Record<string, Verse>): FontSpec[] {
+export const TRANSLATION_FONT_META: Record<TranslationFont, { family: string; file?: string; weight?: string }> = {
+  Inter: { family: FAMILY.inter },
+  Amiri: { family: FAMILY.amiri },
+  'Plus Jakarta Sans': { family: FAMILY.plusJakarta, file: 'PlusJakartaSans-Variable.ttf', weight: '200 800' },
+  Poppins: { family: FAMILY.poppins, file: 'Poppins-Regular.ttf', weight: '400' },
+  Nunito: { family: FAMILY.nunito, file: 'Nunito-Variable.ttf', weight: '200 1000' },
+  Lora: { family: FAMILY.lora, file: 'Lora-Variable.ttf', weight: '400 700' },
+  Merriweather: { family: FAMILY.merriweather, file: 'Merriweather-Variable.ttf', weight: '300 900' },
+  'Playfair Display': { family: FAMILY.playfair, file: 'PlayfairDisplay-Variable.ttf', weight: '400 900' }
+}
+
+/** Every face a video in `script` and `style` may draw with. Extra faces load lazily only when selected. */
+export function fontSpecs(script: ArabicScript, verses: Record<string, Verse>, style?: Partial<StyleSettings>): FontSpec[] {
   const specs: FontSpec[] = [
     { family: FAMILY.inter, file: 'Inter-Variable.ttf', weight: '100 900' },
     { family: FAMILY.amiri, file: 'Amiri-Regular.ttf', weight: '400' },
@@ -34,6 +58,18 @@ export function fontSpecs(script: ArabicScript, verses: Record<string, Verse>): 
     const pages = new Set<number>()
     for (const v of Object.values(verses)) if (v.page) pages.add(v.page)
     for (const p of [...pages].sort((a, b) => a - b)) specs.push({ family: qpcFamily(p), file: `qpc/p${p}.woff2` })
+  }
+  if (style?.arabicFont === 'hafs') specs.push({ family: FAMILY.hafs, file: 'Hafs.ttf' })
+  if (style?.arabicFont === 'scheherazade') specs.push({ family: FAMILY.scheherazade, file: 'ScheherazadeNew-Regular.ttf' })
+  if (style?.basmalahStyle === 'calligraphy') specs.push({ family: FAMILY.basmalah, file: 'Basmalah-1-to-122.ttf' })
+  if (style?.showSurahName) {
+    if (style.surahNameStyle === 'calligraphy') specs.push({ family: FAMILY.surahs, file: 'Surahs.ttf' })
+    else if (style.surahNameStyle === 'ruqaa') specs.push({ family: FAMILY.ruqaa, file: 'ArefRuqaa-Bold.ttf', weight: '700' })
+    else if (style.surahNameStyle === 'kufi') specs.push({ family: FAMILY.kufi, file: 'ReemKufi-Variable.ttf', weight: '400 700' })
+  }
+  if (style?.translationFont) {
+    const meta = TRANSLATION_FONT_META[style.translationFont]
+    if (meta?.file) specs.push({ family: meta.family, file: meta.file, weight: meta.weight })
   }
   return specs
 }

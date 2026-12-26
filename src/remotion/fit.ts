@@ -1,7 +1,8 @@
 import type { Segment } from '../shared/types'
+import type { TranslationFont } from '../shared/style'
 import type { VideoProps } from '../shared/video'
 import { AR_LINE, AR_LINE_MIN, SAFE_AREA, TR_LINE, q } from './common'
-import { FAMILY, qpcFamily } from './fonts'
+import { FAMILY, TRANSLATION_FONT_META, qpcFamily } from './fonts'
 import { fitBlocks, splitWords, type Block, type Fit, type Run } from './layout'
 import { separatorMetrics } from '../shared/separator'
 import { segmentWords, type DisplayWord } from './timing'
@@ -11,10 +12,26 @@ export const ARABIC_MIN_SCALE = 0.5
 export const TRANSLATION_MIN_SCALE = 0.7
 
 export function arabicFamily(project: VideoProps['project'], seg: Segment, page: number | undefined): string {
+  const style = project.style
+  if (seg.kind === 'basmalah' && style.basmalahStyle === 'calligraphy') return FAMILY.basmalah
   if (seg.kind === 'dua') return FAMILY.amiri
-  if (seg.kind === 'istiadzah') return project.script === 'uthmani' ? FAMILY.uthmani : FAMILY.lpmq
-  if (project.script === 'qpc') return page ? qpcFamily(page) : FAMILY.lpmq
-  return project.script === 'uthmani' ? FAMILY.uthmani : FAMILY.lpmq
+  if (project.script === 'qpc' && seg.kind !== 'istiadzah') return page ? qpcFamily(page) : FAMILY.lpmq
+  switch (style.arabicFont ?? 'auto') {
+    case 'lpmq':
+      return FAMILY.lpmq
+    case 'hafs':
+      return FAMILY.hafs
+    case 'scheherazade':
+      return FAMILY.scheherazade
+    case 'amiri':
+      return FAMILY.amiri
+    default:
+      return project.script === 'uthmani' ? FAMILY.uthmani : FAMILY.lpmq
+  }
+}
+
+export function translationFamily(font: TranslationFont): string {
+  return TRANSLATION_FONT_META[font]?.family ?? FAMILY.inter
 }
 
 export interface SegmentFit extends Fit {
@@ -40,24 +57,30 @@ export function computeSegmentFit(p: Pick<VideoProps, 'project' | 'verses' | 'su
   const { project, verses, surah, width, height } = p
   const style = project.style
   const safe = SAFE_AREA[project.aspect]
-  const { words, verse } = segmentWords(seg, verses)
+  const basmalahCalligraphy = seg.kind === 'basmalah' && style.basmalahStyle === 'calligraphy' ? (style.basmalahGlyph ?? 1) : null
+  const { words, verse } = segmentWords(seg, verses, {
+    script: project.script,
+    showArabicAyahNumber: style.showArabicAyahNumber ?? false,
+    basmalahCalligraphy
+  })
   const translation = seg.translations.find((x) => x.edition === project.editions[0])?.text.trim() ?? ''
   const showTr = style.showTranslation && translation !== ''
   const reference = style.showReference && seg.kind === 'ayah' ? `QS ${surah?.nameLatin ?? `Surah ${seg.surah}`} ${seg.surah}:${seg.ayah}` : ''
   const arFamily = q(arabicFamily(project, seg, verse?.page))
-  const trFamily = q(style.translationFont === 'Amiri' ? FAMILY.amiri : FAMILY.inter)
+  const trFamily = q(translationFamily(style.translationFont))
   const banded = style.boxOpacity > 0 && style.boxStyle === 'band'
   const boxed = style.boxOpacity > 0 && style.boxStyle === 'card'
   const boxPad = unit * 0.045
   const maxW = style.maxWidth * width - (boxed ? boxPad * 2 : 0)
+  const surahSize = style.surahNameSize ?? 0.055
 
   // Room between the surah/dua title and the reciter pill, minus the box padding.
-  const regionTop = height * safe.top + (style.showSurahName && (surah || project.dua) ? unit * 0.055 * 1.5 + unit * 0.03 : 0)
+  const regionTop = height * safe.top + (style.showSurahName && (surah || project.dua) ? unit * surahSize * 1.5 + unit * 0.03 : 0)
   const regionBottom = height * (1 - safe.bottom) - (style.showReciter && project.reciter.trim() ? unit * 0.06 + unit * 0.03 : 0)
   const maxH = regionBottom - regionTop - (boxed || banded ? boxPad * 2 : 0)
 
   const blocks: Block[] = [
-    { runs: words.map((w) => ({ text: w.text, family: arFamily })), size: style.arabicSize * unit, lineHeight: AR_LINE, minLineHeight: AR_LINE_MIN, pad: 0.14, minScale: ARABIC_MIN_SCALE, order: 1 }
+    { runs: words.map((w) => ({ text: w.text, family: arFamily })), size: style.arabicSize * unit, lineHeight: AR_LINE, minLineHeight: AR_LINE_MIN, pad: basmalahCalligraphy ? 0 : 0.14, minScale: ARABIC_MIN_SCALE, order: 1 }
   ]
   const gaps = [0]
   const trSize = style.translationSize * unit

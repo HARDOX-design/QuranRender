@@ -2,6 +2,7 @@ import { msg, t } from './i18n'
 import type { Overlay } from './types'
 
 export const CTA_DEFAULT_TEXT = msg('Jangan lupa bagikan dan doakan')
+export const LIVE_DEFAULT_TEXT = 'LIVE STREAM NOW'
 
 /** The default call-to-action text in the current language. The constant stays Indonesian: it is saved into overlays. */
 export const ctaDefaultText = (): string => t(CTA_DEFAULT_TEXT)
@@ -52,6 +53,8 @@ export function overlayLabel(o: Pick<Overlay, 'kind' | 'text' | 'variant'>): str
       return o.variant === 'follow' ? 'Follow' : 'Subscribe'
     case 'visualizer':
       return t('Gelombang suara')
+    case 'live':
+      return o.text.trim() || LIVE_DEFAULT_TEXT
     case 'image':
       return t('Gambar')
     default:

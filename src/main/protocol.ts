@@ -1,8 +1,8 @@
-import { createReadStream, statSync } from 'node:fs'
+import { existsSync, createReadStream, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { protocol } from 'electron'
-import { ambientDir, fontsDir, projectsRoot, qpcFontsDir, uiFontPath } from './paths'
+import { ambientDir, fontsDir, projectsRoot, qpcFontsDir, uiFontsDir } from './paths'
 
 export const MIME: Record<string, string> = {
   '.png': 'image/png',
@@ -36,12 +36,19 @@ export function registerSchemes(): void {
  */
 export function resolveFile(host: string, pathname: string): string | null {
   const rel = decodeURIComponent(pathname).replace(/^\/+/, '')
-  if (host === 'fonts' && rel === 'Inter-Variable.ttf') return uiFontPath()
+  const safeJoin = (root: string, sub: string): string | null => {
+    const abs = normalize(join(root, sub))
+    return abs.startsWith(normalize(root) + sep) ? abs : null
+  }
+  if (host === 'fonts' && !rel.startsWith('qpc/')) {
+    const quranHit = safeJoin(fontsDir(), rel)
+    if (quranHit && existsSync(quranHit)) return quranHit
+    return safeJoin(uiFontsDir(), rel)
+  }
   const [root, sub] =
-    host === 'asset' ? [projectsRoot(), rel] : host === 'ambient' ? [ambientDir(), rel] : host === 'fonts' && rel.startsWith('qpc/') ? [qpcFontsDir(), rel.slice(4)] : host === 'fonts' ? [fontsDir(), rel] : [null, '']
+    host === 'asset' ? [projectsRoot(), rel] : host === 'ambient' ? [ambientDir(), rel] : host === 'fonts' && rel.startsWith('qpc/') ? [qpcFontsDir(), rel.slice(4)] : [null, '']
   if (!root) return null
-  const abs = normalize(join(root, sub))
-  return abs.startsWith(normalize(root) + sep) ? abs : null
+  return safeJoin(root, sub)
 }
 
 /** Serves a file with HTTP Range support, so audio and video can seek. */

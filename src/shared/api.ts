@@ -13,7 +13,9 @@ import type {
 import type { CacheId, StorageProject, StorageUsage } from './storage'
 import type { StockItem, StockPage, StockProvider, StockQuery } from './stock'
 import type { UpdateState } from './updater'
+import type { GpuEncoderInfo } from './renderPlan'
 import type {
+  AlignProvider,
   Asset,
   BatchExportResult,
   Edition,
@@ -77,7 +79,7 @@ export interface StudioApi {
   }
   sync: {
     /** Cloud aligner over the source; result arrives as a project patch with `segments`. */
-    align(projectId: string, model: 'base' | 'large'): Promise<Job>
+    align(projectId: string, model: 'base' | 'large', provider?: AlignProvider): Promise<Job>
   }
   text: {
     editions(): Promise<Edition[]>
@@ -96,6 +98,8 @@ export interface StudioApi {
     batchStart(projectIds: string[], options: Omit<ExportOptions, 'projectId' | 'range'>): Promise<BatchExportResult>
     /** Pieces an interrupted chunked render of the same project and settings left on disk (null when none or when this export would not be chunked). */
     partial(options: ExportOptions): Promise<{ done: number; total: number } | null>
+    /** Hardware H.264 encoder availability on this computer (cached per session). */
+    gpuInfo(): Promise<GpuEncoderInfo>
     defaultFolder(): Promise<string>
     pickFolder(): Promise<string | null>
     reveal(path: string): Promise<void>
@@ -107,6 +111,12 @@ export interface StudioApi {
     aiKey(): Promise<KeyStatus>
     setAiKey(key: string): Promise<KeyStatus>
     clearAiKey(): Promise<KeyStatus>
+    alignerToken(): Promise<KeyStatus>
+    setAlignerToken(token: string): Promise<KeyStatus>
+    clearAlignerToken(): Promise<KeyStatus>
+    whisperKey(): Promise<KeyStatus>
+    setWhisperKey(key: string): Promise<KeyStatus>
+    clearWhisperKey(): Promise<KeyStatus>
     /** Sends a tiny request through the chosen provider (API URL, model and key, or the AI CLI); resolves with a short status text. A CLI test can take up to 90 s. */
     testAi(): Promise<string>
     /** Which known AI CLIs are installed on this computer; asks the login shell again, so it sees a CLI installed a moment ago. */
@@ -190,8 +200,23 @@ export const CHANNELS: { [G in Group]: (keyof StudioApi[G])[] } = {
   sources: ['importFile', 'reciters', 'download', 'duas', 'downloadDua', 'youtube', 'trim', 'waveform', 'spectrum', 'ambientOffset', 'importMedia'],
   sync: ['align'],
   text: ['editions', 'install', 'remove', 'verses', 'aiTrim'],
-  exporter: ['check', 'start', 'batchStart', 'partial', 'defaultFolder', 'pickFolder', 'reveal'],
-  settings: ['get', 'set', 'aiReady', 'aiKey', 'setAiKey', 'clearAiKey', 'testAi', 'cliStatus'],
+  exporter: ['check', 'start', 'batchStart', 'partial', 'gpuInfo', 'defaultFolder', 'pickFolder', 'reveal'],
+  settings: [
+    'get',
+    'set',
+    'aiReady',
+    'aiKey',
+    'setAiKey',
+    'clearAiKey',
+    'alignerToken',
+    'setAlignerToken',
+    'clearAlignerToken',
+    'whisperKey',
+    'setWhisperKey',
+    'clearWhisperKey',
+    'testAi',
+    'cliStatus'
+  ],
   stock: ['keys', 'setKey', 'clearKey', 'search', 'download'],
   ai: ['generateImage'],
   publish: ['facts', 'frame', 'thumbnail', 'generate', 'saveText'],

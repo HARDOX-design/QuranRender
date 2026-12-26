@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { t } from '@shared/i18n'
-import { type AfterExport, type RenderMode } from '@shared/renderPlan'
+import { STREAMING_FPS, STREAMING_HEIGHT, type AfterExport, type GpuEncoderInfo, type RenderMode, type VideoEncoder } from '@shared/renderPlan'
 import type { ExportOptions, ProjectSummary } from '@shared/types'
 import { Icon, Segmented, Sheet } from '../components/ui'
 import { errorText, formatDuration } from '../lib/format'
@@ -18,11 +18,14 @@ const HEIGHTS: { value: `${Height}`; label: string }[] = [
 const FPS: Fps[] = [15, 24, 30, 60]
 
 export function BatchExportDialog({ projects, onClose }: { projects: ProjectSummary[]; onClose: () => void }) {
-  const ids = { res: useId(), fps: useId(), mode: useId(), after: useId(), folder: useId() }
+  const ids = { res: useId(), fps: useId(), stream: useId(), enc: useId(), mode: useId(), after: useId(), folder: useId() }
   const ready = projects.filter((p) => p.segmentCount > 0 && (p.durationMs ?? 0) > 0)
   const [selected, setSelected] = useState<string[]>(() => ready.map((p) => p.id))
   const [height, setHeight] = useState<Height>(1080)
   const [fps, setFps] = useState<Fps>(24)
+  const [streaming, setStreaming] = useState(false)
+  const [encoder, setEncoder] = useState<VideoEncoder>('auto')
+  const [gpu, setGpu] = useState<GpuEncoderInfo | null>(null)
   const [mode, setMode] = useState<RenderMode>('auto')
   const [after, setAfter] = useState<AfterExport>('none')
   const [srt, setSrt] = useState(false)
@@ -33,6 +36,7 @@ export function BatchExportDialog({ projects, onClose }: { projects: ProjectSumm
 
   useEffect(() => {
     void window.api.exporter.defaultFolder().then(setFolder, (e) => toast('error', errorText(e)))
+    void window.api.exporter.gpuInfo().then(setGpu, () => setGpu({ available: false, encoder: null, label: 'CPU (x264)' }))
   }, [])
 
   const toggle = (id: string) => {
@@ -52,7 +56,9 @@ export function BatchExportDialog({ projects, onClose }: { projects: ProjectSumm
     if (selected.length === 0 || !folder) return
     setBusy(true)
     try {
-      const res = await window.api.exporter.batchStart(selected, { height, fps, mode, after, folder, srt, vtt, chapters })
+      const effHeight: Height = streaming ? STREAMING_HEIGHT : height
+      const effFps: Fps = streaming ? STREAMING_FPS : fps
+      const res = await window.api.exporter.batchStart(selected, { height: effHeight, fps: effFps, mode, encoder, streaming, after, folder, srt, vtt, chapters })
       for (const j of res.queued) useJobs.getState().upsert(j)
       if (res.queued.length > 0) {
         toast(
@@ -122,12 +128,37 @@ export function BatchExportDialog({ projects, onClose }: { projects: ProjectSumm
           })}
         </ul>
 
+        <div className="qr-fieldset">
+          <div className="ed-row ed-row--switch">
+            <label className="qr-label" htmlFor={ids.stream}>
+              {t('Mode streaming YouTube')}
+            </label>
+            <input
+              id={ids.stream}
+              type="checkbox"
+              role="switch"
+              className="qr-switch"
+              checked={streaming}
+              disabled={busy}
+              onChange={(e) => {
+                const on = e.target.checked
+                setStreaming(on)
+                if (on) {
+                  setHeight(STREAMING_HEIGHT)
+                  setFps(STREAMING_FPS)
+                }
+              }}
+            />
+          </div>
+          <span className="qr-help">{t('Mengunci resolusi 1080p penuh, 30 fps, dan keyframe tepat setiap 2 detik (60 frame).')}</span>
+        </div>
+
         <div className="grid-2">
           <div className="qr-fieldset">
             <span className="qr-label" id={ids.res}>
               {t('Resolusi')}
             </span>
-            <Segmented<`${Height}`> labelledBy={ids.res} value={`${height}`} onChange={(v) => setHeight(Number(v) as Height)} options={HEIGHTS.map((h) => ({ ...h, disabled: busy }))} />
+            <Segmented<`${Height}`> labelledBy={ids.res} value={`${streaming ? STREAMING_HEIGHT : height}`} onChange={(v) => setHeight(Number(v) as Height)} options={HEIGHTS.map((h) => ({ ...h, disabled: busy || streaming }))} />
           </div>
           <div className="qr-fieldset">
             <span className="qr-label" id={ids.fps}>
@@ -135,11 +166,35 @@ export function BatchExportDialog({ projects, onClose }: { projects: ProjectSumm
             </span>
             <Segmented<`${Fps}`>
               labelledBy={ids.fps}
-              value={`${fps}`}
+              value={`${streaming ? STREAMING_FPS : fps}`}
               onChange={(v) => setFps(Number(v) as Fps)}
-              options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f}`, disabled: busy }))}
+              options={FPS.map((f) => ({ value: `${f}` as `${Fps}`, label: `${f}`, disabled: busy || streaming }))}
             />
           </div>
+        </div>
+
+        <div className="qr-fieldset">
+          <span className="qr-label" id={ids.enc}>
+            {t('Akselerasi encoder')}
+          </span>
+          <Segmented<VideoEncoder>
+            labelledBy={ids.enc}
+            value={encoder}
+            onChange={setEncoder}
+            options={[
+              { value: 'auto', label: t('Otomatis (GPU)'), disabled: busy },
+              { value: 'cpu', label: 'CPU (x264)', disabled: busy }
+            ]}
+          />
+          <span className="qr-help">
+            {encoder === 'cpu'
+              ? t('Memakai CPU (x264) dengan mutu CRF 18.')
+              : gpu === null
+                ? t('Memeriksa encoder GPU…')
+                : gpu.available
+                  ? t('Encoder terdeteksi: {label}. Mempercepat tahap encoding video panjang.', { label: gpu.label })
+                  : t('GPU encoder tidak terdeteksi, memakai CPU (x264).')}
+          </span>
         </div>
 
         <div className="grid-2">

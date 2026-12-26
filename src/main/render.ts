@@ -6,8 +6,18 @@ import { join } from 'node:path'
 import type * as Renderer from '@remotion/renderer'
 import { app } from 'electron'
 import { rangeFrames } from '@shared/exportRange'
+import {
+  STREAMING_BITRATE,
+  STREAMING_BUFSIZE,
+  STREAMING_GOP,
+  STREAMING_MAXRATE,
+  gpuVideoBitrate,
+  type GpuEncoderInfo,
+  type VideoEncoder
+} from '@shared/renderPlan'
 import { THUMBNAIL_COMPOSITION_ID, THUMBNAIL_MAX_BYTES, type ThumbnailProps } from '@shared/thumbnail'
 import { COMPOSITION_ID, type VideoProps } from '@shared/video'
+import { ffmpegPath } from './paths'
 
 /**
  * The video is drawn by Remotion: src/remotion is bundled into a static site, @remotion/renderer opens it in Chrome
@@ -138,6 +148,68 @@ export async function prepareVideo(props: VideoProps): Promise<VideoRender> {
   return { assets, inputProps, composition: { ...selected, width, height, fps, durationInFrames: totalFrames }, totalFrames }
 }
 
+export interface EncodeOptions {
+  encoder: VideoEncoder
+  streaming: boolean
+}
+
+let gpuCache: Promise<GpuEncoderInfo> | null = null
+
+function testEncoder(encoder: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn(
+      ffmpegPath(),
+      // VideoToolbox (and several NVENC/QSV drivers) reject tiny dimensions like 64x64 with -12903; use 640x360 yuv420p.
+      ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=640x360:d=0.1', '-pix_fmt', 'yuv420p', '-frames:v', '2', '-c:v', encoder, '-f', 'null', '-'],
+      { windowsHide: true }
+    )
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      resolve(false)
+    }, 5000)
+    child.on('error', () => {
+      clearTimeout(timer)
+      resolve(false)
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve(code === 0)
+    })
+  })
+}
+
+/** Real 1-frame hardware encoder probe, cached for the app session. */
+export function detectGpuEncoder(): Promise<GpuEncoderInfo> {
+  gpuCache ??= (async (): Promise<GpuEncoderInfo> => {
+    const candidates: { encoder: string; label: string }[] =
+      process.platform === 'darwin'
+        ? [{ encoder: 'h264_videotoolbox', label: 'GPU (VideoToolbox)' }]
+        : process.platform === 'win32'
+          ? [
+              { encoder: 'h264_nvenc', label: 'GPU (NVENC)' },
+              { encoder: 'h264_qsv', label: 'GPU (Intel QSV)' },
+              { encoder: 'h264_amf', label: 'GPU (AMD AMF)' }
+            ]
+          : [{ encoder: 'h264_nvenc', label: 'GPU (NVENC)' }]
+    for (const c of candidates) {
+      if (await testEncoder(c.encoder)) return { available: true, encoder: c.encoder, label: c.label }
+    }
+    return { available: false, encoder: null, label: 'CPU (x264)' }
+  })()
+  return gpuCache
+}
+
+function insertBeforeOutput(args: string[], extra: string[]): string[] {
+  if (args.length === 0) return extra
+  const copy = [...args]
+  copy.splice(copy.length - 1, 0, ...extra)
+  return copy
+}
+
+function hasFlag(args: string[], flag: string): boolean {
+  return args.includes(flag)
+}
+
 /**
  * Draws part of a prepared video. `video` frames without sound (a piece of a long export), `audio` only the sound track
  * of the whole composition as WAV (rendered once, so pieces never meet at an audio seam), or `full` both in one file.
@@ -145,13 +217,68 @@ export async function prepareVideo(props: VideoProps): Promise<VideoRender> {
  */
 export async function renderPiece(
   prep: VideoRender,
-  o: { kind: 'full' | 'video' | 'audio'; outPath: string; frameRange?: [number, number]; signal: AbortSignal; onFrames?: (renderedFrames: number, progress: number) => void }
+  o: {
+    kind: 'full' | 'video' | 'audio'
+    outPath: string
+    frameRange?: [number, number]
+    encode?: EncodeOptions
+    signal: AbortSignal
+    onFrames?: (renderedFrames: number, progress: number) => void
+  }
 ): Promise<void> {
   const { renderMedia, makeCancelSignal } = await loadRenderer()
   const { serveUrl, browserExecutable, binariesDirectory } = prep.assets
   const { cancel, cancelSignal } = makeCancelSignal()
   if (o.signal.aborted) throw new Error('canceled')
   o.signal.addEventListener('abort', cancel, { once: true })
+
+  const streaming = !!o.encode?.streaming
+  const gpu = o.kind !== 'audio' && o.encode?.encoder !== 'cpu' ? await detectGpuEncoder() : null
+  const useGpu = !!gpu?.available && !!gpu.encoder
+  const nativeHw = useGpu && (gpu!.encoder === 'h264_videotoolbox' || gpu!.encoder === 'h264_nvenc')
+  const height = Math.min(prep.composition.width, prep.composition.height)
+  const targetBitrate = streaming ? STREAMING_BITRATE : gpuVideoBitrate(height >= 2160 ? 2160 : height >= 1080 ? 1080 : 720)
+
+  const ffmpegOverride: Renderer.RenderMediaOptions['ffmpegOverride'] =
+    o.kind === 'audio'
+      ? undefined
+      : ({ type, args }) => {
+          let next = [...args]
+          if (type === 'pre-stitcher') {
+            // QSV / AMF are not built into Remotion's automatic hardwareAcceleration picker, so swap libx264 directly.
+            if (useGpu && !nativeHw && gpu?.encoder) {
+              const idx = next.indexOf('-c:v')
+              if (idx >= 0 && next[idx + 1] === 'libx264') next[idx + 1] = gpu.encoder
+            }
+            if (streaming) {
+              const extra: string[] = []
+              if (!hasFlag(next, '-g')) extra.push('-g', String(STREAMING_GOP))
+              if (useGpu) {
+                extra.push('-force_key_frames', 'expr:gte(t,n_forced*2)')
+              } else {
+                extra.push(
+                  '-keyint_min',
+                  String(STREAMING_GOP),
+                  '-sc_threshold',
+                  '0',
+                  '-force_key_frames',
+                  'expr:gte(t,n_forced*2)',
+                  '-profile:v',
+                  'high',
+                  '-maxrate',
+                  STREAMING_MAXRATE,
+                  '-bufsize',
+                  STREAMING_BUFSIZE
+                )
+              }
+              next = insertBeforeOutput(next, extra)
+            }
+          } else if (type === 'stitcher' && streaming && next[next.length - 1]?.toLowerCase().endsWith('.mp4') && !hasFlag(next, '-movflags')) {
+            next = insertBeforeOutput(next, ['-movflags', '+faststart'])
+          }
+          return next
+        }
+
   try {
     await renderMedia({
       port: await freePort(),
@@ -160,8 +287,16 @@ export async function renderPiece(
       // The sound track of a chunked export is drawn as WAV: raw AAC carries encoder delay (about 43 ms) with no edit list to
       // say so, and copied into the MP4 it would play late. The join step encodes it to AAC once, where the muxer handles it.
       codec: o.kind === 'audio' ? 'wav' : 'h264',
-      // Remotion refuses video options (crf) for an audio-only codec.
-      ...(o.kind === 'audio' ? {} : { crf: 18, audioCodec: 'aac' as const }),
+      // Remotion silently disables GPU hardware acceleration if `crf` is provided, so GPU renders specify `videoBitrate` instead.
+      ...(o.kind === 'audio'
+        ? {}
+        : {
+            ...(useGpu ? { videoBitrate: targetBitrate } : { crf: 18 }),
+            hardwareAcceleration: nativeHw ? ('if-possible' as const) : ('disable' as const),
+            ...(streaming ? { gopSize: STREAMING_GOP, sampleRate: 48000 } : {}),
+            audioCodec: 'aac' as const
+          }),
+      ffmpegOverride,
       muted: o.kind === 'video',
       frameRange: o.frameRange ?? null,
       // Thin Arabic strokes and harakat show JPEG artifacts at the default quality.
@@ -182,13 +317,21 @@ export async function renderPiece(
 export async function renderVideo(o: {
   props: VideoProps
   outPath: string
+  encode?: EncodeOptions
   signal: AbortSignal
   onProgress: (p: number, renderedFrames: number, totalFrames: number) => void
 }): Promise<void> {
   const prep = await prepareVideo(o.props)
   // Only the chosen stretch is drawn (and heard); the composition's own clock keeps the project's time.
   const range = rangeFrames(o.props.rangeMs ?? null, o.props.durationMs, o.props.fps)
-  await renderPiece(prep, { kind: 'full', outPath: o.outPath, frameRange: o.props.rangeMs ? [range.from, range.to] : undefined, signal: o.signal, onFrames: (frames, progress) => o.onProgress(progress, frames, range.count) })
+  await renderPiece(prep, {
+    kind: 'full',
+    outPath: o.outPath,
+    frameRange: o.props.rangeMs ? [range.from, range.to] : undefined,
+    encode: o.encode,
+    signal: o.signal,
+    onFrames: (frames, progress) => o.onProgress(progress, frames, range.count)
+  })
 }
 
 /** One JPG of the thumbnail composition. Quality steps down until the file fits what Shorts, Reels and TikTok accept. */
