@@ -123,6 +123,8 @@ export async function renderChunked(o: {
     if (existsSync(final) && (await pieceIsGood(final, frames, props.fps))) {
       resumed++
       framesDone += frames
+      // A resumed run shows at once how far the reused pieces already take it.
+      report(0, Math.min(c.index + 1, chunks.length - 1))
       continue
     }
     rmSync(final, { force: true })

@@ -122,12 +122,18 @@ timeline: those set to run until the end of the video run from the start of the 
 from its start), while those whose time falls outside the range do not show (the dialog tells you). The background sound fades in and out at the start and end of
 the result. Only the segments inside the range are checked before export. The file name carries the range.
 
-**Render method.** *Automatic* renders in one go for short videos and **in pieces** (about 10 minutes each) for videos longer than 15 minutes; *Direct* and
+**Render method.** *Automatic* renders in one go for short videos and **in pieces** (about 2 minutes each) for renders estimated to take more than 5 minutes (the same estimate the dialog shows, so 4K or a motion background reaches it sooner); *Direct* and
 *In pieces* force one or the other. The pieces are rendered one after another without sound, the sound is rendered once, and everything is joined without
 re-encoding, so there is no quality loss and no click at the joins. The total time is about the same as a direct render. The gain: if an export is
 interrupted (the app is closed, it fails, it is canceled), the finished pieces are kept and the Export dialog offers to continue from there; tick
 *start over* to discard them. Pieces are reused only when the project and settings are exactly the same. It needs temporary disk space until the join is done:
 the pieces take about the size of the video, plus the sound at about 11 MB per minute (a 2-hour video: about 1.4 GB).
+
+**Pause and resume.** A render in pieces can be paused with the **Pause** button in the Export dialog or the Render queue, then continued with
+**Resume**. While paused, the render does not use the processor and the queue can work on other exports. Finished pieces are kept; the piece being
+rendered when you pause is redone, so at most about 2 minutes of video is rendered again. If the project or its settings change while paused, the render
+starts over so the video matches. If the app is closed while paused, open Export with the same settings to continue. A *Direct* render cannot be paused,
+only canceled.
 
 **Estimated time** is shown in the dialog. At first it is a rough figure from measurements on one test computer; after every export it adjusts to your
 computer's speed. A **Motion** background takes about 1.7 times as long to render as a plain one.

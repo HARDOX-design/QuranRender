@@ -145,6 +145,10 @@ export interface StudioApi {
   jobs: {
     list(): Promise<ExportJobItem[]>
     cancel(id: string): Promise<void>
+    /** Stops a pausable job that is running; finished pieces stay on disk. Ignored for any other job. */
+    pause(id: string): Promise<void>
+    /** Puts a paused job back in its queue; it continues from the pieces it left. */
+    resume(id: string): Promise<void>
   }
   updater: {
     state(): Promise<UpdateState>
@@ -230,7 +234,7 @@ export const CHANNELS: { [G in Group]: (keyof StudioApi[G])[] } = {
   ai: ['generateImage'],
   publish: ['facts', 'frame', 'thumbnail', 'generate', 'saveText'],
   repurpose: ['analyze', 'analyzeResult', 'reframe', 'createClips', 'createResult'],
-  jobs: ['list', 'cancel'],
+  jobs: ['list', 'cancel', 'pause', 'resume'],
   updater: ['state', 'check', 'download', 'open'],
   storage: ['usage', 'clear', 'assets', 'deleteAssets'],
   app: ['openExternal', 'copyText', 'version']

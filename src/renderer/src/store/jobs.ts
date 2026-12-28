@@ -47,7 +47,7 @@ export const useJobs = create<JobsState>((set, get) => ({
   clearFinished: () => {
     const next = { ...get().dismissed }
     for (const j of Object.values(get().items)) {
-      if (j.status !== 'queued' && j.status !== 'running') next[j.id] = true
+      if (j.status !== 'queued' && j.status !== 'running' && j.status !== 'paused') next[j.id] = true
     }
     set({ dismissed: next })
   }

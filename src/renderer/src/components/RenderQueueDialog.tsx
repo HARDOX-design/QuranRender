@@ -4,7 +4,7 @@ import { toast } from '../store/app'
 import { useJobs } from '../store/jobs'
 import { Icon, JobProgress, Sheet } from './ui'
 
-const ORDER: Record<string, number> = { running: 0, queued: 1, failed: 2, done: 3, canceled: 4 }
+const ORDER: Record<string, number> = { running: 0, paused: 1, queued: 2, failed: 3, done: 4, canceled: 5 }
 
 export function RenderQueueDialog() {
   const open = useJobs((s) => s.queueOpen)
@@ -18,7 +18,7 @@ export function RenderQueueDialog() {
   const list = Object.values(items)
     .filter((j) => !dismissed[j.id])
     .sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9) || b.createdAt - a.createdAt)
-  const hasFinished = list.some((j) => j.status !== 'queued' && j.status !== 'running')
+  const hasFinished = list.some((j) => j.status !== 'queued' && j.status !== 'running' && j.status !== 'paused')
 
   return (
     <Sheet
@@ -49,11 +49,13 @@ export function RenderQueueDialog() {
         ) : (
           <ul className="rq-list">
             {list.map((j) => {
-              const active = j.status === 'queued' || j.status === 'running'
+              const active = j.status === 'queued' || j.status === 'running' || j.status === 'paused'
               const badge =
                 j.status === 'running'
                   ? 'qr-badge qr-badge--accent'
-                  : j.status === 'queued'
+                  : j.status === 'paused'
+                    ? 'qr-badge qr-badge--warning'
+                    : j.status === 'queued'
                     ? 'qr-badge qr-badge--plain'
                     : j.status === 'done'
                       ? 'qr-badge qr-badge--success'
@@ -63,7 +65,9 @@ export function RenderQueueDialog() {
               const statusText =
                 j.status === 'running'
                   ? t('Merender')
-                  : j.status === 'queued'
+                  : j.status === 'paused'
+                    ? t('Dijeda')
+                    : j.status === 'queued'
                     ? t('Mengantre')
                     : j.status === 'done'
                       ? t('Selesai')
@@ -91,6 +95,7 @@ export function RenderQueueDialog() {
                     </div>
                   )}
                   {j.status === 'failed' && j.error && <p className="qr-error">{j.error}</p>}
+                  {j.status === 'canceled' && j.error && <p className="qr-help">{j.error}</p>}
                 </li>
               )
             })}

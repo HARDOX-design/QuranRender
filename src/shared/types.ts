@@ -213,7 +213,8 @@ export interface Asset {
 }
 
 export type JobKind = 'download' | 'youtube' | 'trim' | 'align' | 'translate' | 'aitrim' | 'export' | 'ytdlp' | 'thumbnail' | 'imagegen' | 'repurpose'
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
+/** paused: stopped by the user, still holding its finished pieces, waiting to be resumed (it gives up its queue slot). */
+export type JobStatus = 'queued' | 'running' | 'paused' | 'done' | 'failed' | 'canceled'
 
 export interface Job {
   id: string
@@ -223,6 +224,8 @@ export interface Job {
   progress: number
   message: string | null
   error: string | null
+  /** The job can be paused and resumed without losing finished work (an export rendered in pieces). */
+  pausable: boolean
   createdAt: number
   updatedAt: number
 }

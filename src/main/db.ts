@@ -62,6 +62,10 @@ const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  `,
+  // Exports rendered in pieces can be paused and resumed; the window shows the Pause button only for those.
+  `
+  ALTER TABLE jobs ADD COLUMN pausable INTEGER NOT NULL DEFAULT 0;
   `
 ]
 

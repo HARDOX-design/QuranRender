@@ -28,9 +28,13 @@ export function gpuVideoBitrate(height: 720 | 1080 | 2160): string {
 /** What to do when an export has finished successfully. */
 export type AfterExport = 'none' | 'sleep' | 'quit'
 
-export const CHUNK_SECONDS = 600
-/** From this length on, `auto` renders in pieces: a failure then costs one piece, not hours. */
-export const AUTO_CHUNK_AFTER_MS = 15 * 60_000
+/** Two minutes: pausing or an interruption redoes at most one piece, while starting each piece costs only a few seconds. */
+export const CHUNK_SECONDS = 120
+/**
+ * From this estimated render time on, `auto` renders in pieces: it can then be paused, and a failure costs one piece, not
+ * hours. Judged by render time rather than video length, since 4K or a motion background makes a short video slow.
+ */
+export const AUTO_CHUNK_AFTER_RENDER_MS = 5 * 60_000
 
 export interface Chunk {
   index: number
@@ -50,7 +54,7 @@ export function planChunks(totalFrames: number, fps: number, chunkSeconds = CHUN
   return out.length > 0 ? out : [{ index: 0, from: offset, to: offset }]
 }
 
-export const useChunks = (mode: RenderMode, durationMs: number): boolean => mode === 'chunked' || (mode === 'auto' && durationMs >= AUTO_CHUNK_AFTER_MS)
+export const useChunks = (mode: RenderMode, estimateMs: number): boolean => mode === 'chunked' || (mode === 'auto' && estimateMs >= AUTO_CHUNK_AFTER_RENDER_MS)
 
 /** Starting Chrome and the composition costs a few seconds whatever the length. */
 export const RENDER_OVERHEAD_MS = 5000

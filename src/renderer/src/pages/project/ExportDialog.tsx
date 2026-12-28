@@ -47,7 +47,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [tooLong, setTooLong] = useState<PolicyIssue[]>([])
   const [jobId, setJobId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
-  const activeJob = useProject((s) => Object.values(s.jobs).find((j) => j.kind === 'export' && (j.status === 'queued' || j.status === 'running')) ?? null)
+  const activeJob = useProject((s) => Object.values(s.jobs).find((j) => j.kind === 'export' && (j.status === 'queued' || j.status === 'running' || j.status === 'paused')) ?? null)
   const job = useProject((s) => (jobId ? (s.jobs[jobId] ?? null) : activeJob))
   const ids = { res: useId(), fps: useId(), stream: useId(), enc: useId(), mode: useId(), after: useId(), folder: useId(), issues: useId() }
   const sourceMs = source?.durationMs ?? 0
@@ -62,8 +62,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   // The length of the video being made: what the time estimate, the render mode and the sizes follow.
   const durationMs = range ? rangeLengthMs(range, sourceMs, effFps) : sourceMs
   const size = canvasSize(project.aspect, effHeight)
-  const chunked = useChunks(mode, durationMs)
   const estimateMs = durationMs > 0 ? estimateRenderMs({ durationMs, fps: effFps, width: size.width, height: size.height, motion: project.background.kind === 'motion', msPerMpFrame: speed }) : null
+  const chunked = useChunks(mode, estimateMs ?? 0)
+  // What is sent to main: `auto` resolved here, so the render is the one this dialog described even if the measured
+  // speed changes before the job starts.
+  const effMode: RenderMode = chunked ? 'chunked' : 'direct'
 
   const runCheck = async (): Promise<void> => {
     // A range that is wrong cannot be checked; the field says what is wrong with it.
@@ -112,15 +115,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       return
     }
     let live = true
-    window.api.exporter.partial({ projectId, height: effHeight, fps: effFps, mode, encoder, streaming, after, fresh: false, range, folder, srt, vtt, chapters }).then(
+    window.api.exporter.partial({ projectId, height: effHeight, fps: effFps, mode: effMode, encoder, streaming, after, fresh: false, range, folder, srt, vtt, chapters }).then(
       (r) => live && setPartial(r),
       () => live && setPartial(null)
     )
     return () => {
       live = false
     }
-    // The pieces depend on the video's settings only, not on the files chosen to go with it.
-  }, [projectId, effHeight, effFps, mode, encoder, streaming, chunked, rangeKey])
+    // The pieces depend on the video's settings only, not on the files chosen to go with it. A job that ends (canceled
+    // while paused, failed) can leave pieces, so its status counts too.
+  }, [projectId, effHeight, effFps, mode, encoder, streaming, chunked, rangeKey, job?.status])
 
   const pickFolder = async (): Promise<void> => {
     try {
@@ -135,7 +139,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setStarting(true)
     try {
       await useProject.getState().flush()
-      const j = await window.api.exporter.start({ projectId, height: effHeight, fps: effFps, mode, encoder, streaming, after, fresh, range, folder, srt, vtt, chapters })
+      const j = await window.api.exporter.start({ projectId, height: effHeight, fps: effFps, mode: effMode, encoder, streaming, after, fresh, range, folder, srt, vtt, chapters })
       useProject.getState().upsertJob(j)
       setJobId(j.id)
     } catch (e) {
@@ -155,8 +159,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const errors = issues?.filter((i) => i.severity === 'error').length ?? 0
   const running = job?.status === 'queued' || job?.status === 'running'
+  const paused = job?.status === 'paused'
   const done = job?.status === 'done' && job.message ? job.message : null
-  const busy = running || starting
+  const busy = running || paused || starting
   const rangeOk = rangeInput.scope === 'all' || range !== null
   const canStart = issues !== null && errors === 0 && !!folder && !busy && rangeOk
 
@@ -295,8 +300,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           />
           <span className="qr-help">
             {chunked
-              ? t('Dirender per potongan sekitar 10 menit, lalu digabung. Kalau terputus, render bisa dilanjutkan dari potongan yang sudah jadi. Butuh ruang disk sementara: potongan sebesar videonya, ditambah suara sekitar 11 MB per menit.')
-              : t('Dirender sekali jalan. Video yang lebih dari 15 menit otomatis dirender per potongan.')}
+              ? t('Dirender per potongan sekitar 2 menit, lalu digabung. Render bisa dijeda dan dilanjutkan, dan kalau terputus bisa dilanjutkan dari potongan yang sudah jadi. Butuh ruang disk sementara: potongan sebesar videonya, ditambah suara sekitar 11 MB per menit.')
+              : t('Dirender sekali jalan, tanpa jeda. Render yang diperkirakan lebih dari 5 menit otomatis dirender per potongan; pilih Per potongan bila ingin bisa menjeda.')}
           </span>
           {partial && !busy && (
             <label className="qr-choice">
@@ -405,6 +410,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             >
               {t('Buka antrean render')}
             </button>
+          </p>
+        )}
+        {paused && (
+          <p className="qr-help">
+            {t('Render dijeda dan tidak memakai prosesor. Tekan Lanjutkan render untuk meneruskan dari potongan terakhir yang sudah jadi. Bila proyek diubah selama dijeda, render dimulai lagi dari awal agar videonya sesuai.')}
           </p>
         )}
         {done && (

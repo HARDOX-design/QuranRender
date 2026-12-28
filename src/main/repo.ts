@@ -200,6 +200,7 @@ interface JobRow {
   progress: number
   message: string | null
   error: string | null
+  pausable: number
   created_at: number
   updated_at: number
 }
@@ -212,16 +213,17 @@ const toJob = (r: JobRow): Job => ({
   progress: r.progress,
   message: r.message,
   error: r.error,
+  pausable: r.pausable === 1,
   createdAt: r.created_at,
   updatedAt: r.updated_at
 })
 
-export function insertJob(projectId: string | null, kind: JobKind): Job {
+export function insertJob(projectId: string | null, kind: JobKind, pausable = false): Job {
   const id = randomUUID()
   const now = Date.now()
   getDb()
-    .prepare('INSERT INTO jobs (id, project_id, kind, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, projectId, kind, 'queued', now, now)
+    .prepare('INSERT INTO jobs (id, project_id, kind, status, pausable, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, projectId, kind, 'queued', pausable ? 1 : 0, now, now)
   return getJob(id)
 }
 
@@ -254,7 +256,7 @@ export function recentExportJobs(): ExportJobItem[] {
       `SELECT j.*, p.data_json AS project_json
        FROM jobs j
        LEFT JOIN projects p ON p.id = j.project_id
-       WHERE j.kind = 'export' AND (j.status IN ('queued', 'running') OR j.updated_at > ?)
+       WHERE j.kind = 'export' AND (j.status IN ('queued', 'running', 'paused') OR j.updated_at > ?)
        ORDER BY j.created_at DESC`
     )
     .all(Date.now() - 86_400_000) as (JobRow & { project_json: string | null })[]
@@ -271,11 +273,18 @@ export function recentExportJobs(): ExportJobItem[] {
   })
 }
 
-/** A job cannot survive a restart: whatever was queued or running is marked failed. */
+/**
+ * A job cannot survive a restart: whatever was queued or running is marked failed. A paused export's pieces are still on
+ * disk, and the Export dialog offers to continue from them when it is opened with the same settings.
+ */
 export function failInterruptedJobs(): void {
+  const now = Date.now()
   getDb()
     .prepare(`UPDATE jobs SET status = 'failed', error = ?, updated_at = ? WHERE status IN ('queued', 'running')`)
-    .run(t('Terputus karena aplikasi ditutup.'), Date.now())
+    .run(t('Terputus karena aplikasi ditutup.'), now)
+  getDb()
+    .prepare(`UPDATE jobs SET status = 'canceled', error = ?, updated_at = ? WHERE status = 'paused'`)
+    .run(t('Aplikasi ditutup saat render dijeda. Buka Ekspor dengan pengaturan yang sama untuk melanjutkan dari potongan yang sudah jadi.'), now)
 }
 
 export function bundle(id: string): ProjectBundle {

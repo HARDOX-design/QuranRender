@@ -13,8 +13,9 @@ export function RenderStatusPill({ compact = false }: { compact?: boolean }) {
   const running = active.find((j) => j.status === 'running') ?? active[0]
   const done = list.filter((j) => j.status === 'done')
   const failed = list.filter((j) => j.status === 'failed')
+  const paused = list.filter((j) => j.status === 'paused')
 
-  if (active.length === 0 && done.length === 0 && failed.length === 0) return null
+  if (active.length === 0 && done.length === 0 && failed.length === 0 && paused.length === 0) return null
 
   if (running) {
     const pct = Math.round(running.progress * 100)
@@ -24,6 +25,18 @@ export function RenderStatusPill({ compact = false }: { compact?: boolean }) {
       <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm render-pill is-running" onClick={openQueue} title={full} aria-label={t('Buka antrean render: {label}', { label: full })}>
         <span className="qr-spin" aria-hidden="true" />
         <span>{label}</span>
+      </button>
+    )
+  }
+
+  // Shown before failures and finished ones: a paused render is still waiting for the user to resume it.
+  if (paused.length > 0) {
+    const pct = Math.round(paused[0].progress * 100)
+    const full = paused.length > 1 ? t('{n} render dijeda', { n: paused.length }) : t('Render dijeda di {pct}%', { pct })
+    return (
+      <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm render-pill is-paused" onClick={openQueue} title={full} aria-label={t('Buka antrean render: {label}', { label: full })}>
+        <Icon name="pause" size="sm" />
+        <span>{compact ? t('Dijeda') : full}</span>
       </button>
     )
   }

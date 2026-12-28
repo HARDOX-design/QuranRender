@@ -279,16 +279,17 @@ export function ConfirmHost(): React.ReactElement | null {
   );
 }
 
-/** Progress line for a job; nothing when the job is finished or missing. */
+/** Progress line for a job; nothing when the job is finished or missing. A pausable job also gets Pause / Resume. */
 export function JobProgress({ job, label }: { job: Job | null; label: string }): React.ReactElement | null {
-  if (!job || (job.status !== "queued" && job.status !== "running")) return null;
+  if (!job || (job.status !== "queued" && job.status !== "running" && job.status !== "paused")) return null;
   const pct = Math.round(job.progress * 100);
+  const paused = job.status === "paused";
   return (
     <div className="qr-jobs">
       <div className="qr-job" role="status">
         <span className="qr-job__code">{job.status === "queued" ? "…" : `${pct}%`}</span>
         <span className="qr-job__title">
-          <span>{job.status === "queued" ? t("{label} (menunggu antrean)", { label }) : label}</span>
+          <span>{job.status === "queued" ? t("{label} (menunggu antrean)", { label }) : paused ? t("{label} (dijeda)", { label }) : label}</span>
           {job.message && <small>{job.message}</small>}
         </span>
         <span className="qr-job__state">
@@ -303,6 +304,18 @@ export function JobProgress({ job, label }: { job: Job | null; label: string }):
           />
         </span>
         <span className="qr-job__actions">
+          {job.pausable && job.status === "running" && (
+            <button type="button" className="qr-btn qr-btn--secondary qr-btn--sm" onClick={() => void window.api.jobs.pause(job.id)}>
+              <Icon name="pause" size="sm" />
+              {t("Jeda")}
+            </button>
+          )}
+          {paused && (
+            <button type="button" className="qr-btn qr-btn--primary qr-btn--sm" onClick={() => void window.api.jobs.resume(job.id)}>
+              <Icon name="play" size="sm" />
+              {t("Lanjutkan render")}
+            </button>
+          )}
           <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" onClick={() => void window.api.jobs.cancel(job.id)}>
             {t("Batalkan")}
           </button>

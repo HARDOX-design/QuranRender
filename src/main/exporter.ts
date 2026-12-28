@@ -6,7 +6,7 @@ import { backgroundAssetIds } from '@shared/background'
 import { duaVerses } from '@shared/dua'
 import { clampRange, formatTime, rangeFrames, rangeProblem, type ExportRange } from '@shared/exportRange'
 import { checkExport } from '@shared/policy'
-import { STREAMING_FPS, STREAMING_HEIGHT, blendSpeed, measuredMsPerMpFrame, useChunks } from '@shared/renderPlan'
+import { STREAMING_FPS, STREAMING_HEIGHT, blendSpeed, estimateRenderMs, measuredMsPerMpFrame, useChunks, type RenderMode } from '@shared/renderPlan'
 import { toSrt, toVtt, youtubeChapters, type SubtitleMode } from '@shared/subtitles'
 import { shiftSegments } from '@shared/timedSegments'
 import { advanceStatus, type ArabicScript, type Asset, type BatchExportResult, type ExportOptions, type Job, type PolicyIssue, type Project, type Verse } from '@shared/types'
@@ -14,7 +14,7 @@ import { canvasSize, verseKey, type VideoProps } from '@shared/video'
 import { notifyExportDone, runAfterExport } from './afterExport'
 import { ambientOffsetDb } from './ambient'
 import { handle } from './ipc'
-import { activeJobs, startJob } from './jobs'
+import { busyJobs, startJob } from './jobs'
 import { assetAbsPath } from './paths'
 import { getVerses, surahList } from './quran'
 import { partialOf, renderChunked } from './renderChunks'
@@ -87,6 +87,19 @@ function resolveRange(project: Project, range: ExportRange | null | undefined): 
   return clampRange(range, durationMs)
 }
 
+/**
+ * Whether this export renders in pieces. `auto` follows the estimated render time, from the same figures the Export
+ * dialog shows; the dialog sends its own choice resolved to `direct` or `chunked`, so it and the render always agree.
+ */
+function rendersInPieces(project: Project, mode: RenderMode, range: ExportRange | null, height: number, fps: number): boolean {
+  if (mode !== 'auto') return useChunks(mode, 0)
+  const source = project.sourceAssetId ? getAssetOrNull(project.sourceAssetId) : null
+  const durationMs = range ? range.toMs - range.fromMs : (source?.durationMs ?? Math.max(0, ...project.segments.map((s) => s.endMs)))
+  const size = canvasSize(project.aspect, height)
+  const estimateMs = estimateRenderMs({ durationMs, fps, width: size.width, height: size.height, motion: project.background.kind === 'motion', msPerMpFrame: getSettings().renderMsPerMpFrame })
+  return useChunks('auto', estimateMs)
+}
+
 async function check(project: Project, range: ExportRange | null = null): Promise<PolicyIssue[]> {
   const src = project.sourceAssetId ? getAssetOrNull(project.sourceAssetId) : null
   const sourceOk = !!src && existsSync(assetAbsPath(src.projectId, src.path))
@@ -128,8 +141,10 @@ async function start(o: ExportOptions): Promise<Job> {
   const encode = { encoder: o.encoder ?? 'auto', streaming: !!o.streaming }
   const height = encode.streaming ? STREAMING_HEIGHT : o.height
   const fps = encode.streaming ? STREAMING_FPS : o.fps
+  // Only a render in pieces can be paused: its finished pieces are what a resumed run reuses.
+  const pausable = rendersInPieces(project, o.mode, range, height, fps)
   return startJob(project.id, 'export', 'cpu', async (ctx) => {
-    ctx.progress(0.01, t('Menyiapkan mesin render…'))
+    ctx.progress(0.01, ctx.resumed ? t('Melanjutkan render…') : t('Menyiapkan mesin render…'))
     // A long render must not be cut off by the Mac falling asleep; released however the job ends.
     const blocker = powerSaveBlocker.start('prevent-app-suspension')
     // Read again: the user may have edited between the click and the queue slot.
@@ -139,8 +154,9 @@ async function start(o: ExportOptions): Promise<Job> {
       const props = await buildVideoProps(p, height, fps, { asset: `${server.origin}asset/`, font: `${server.origin}fonts/` }, range)
       const started = Date.now()
       let frames = rangeFrames(range, props.durationMs, props.fps).count
-      if (useChunks(o.mode, range ? range.toMs - range.fromMs : props.durationMs)) {
-        const r = await renderChunked({ props, outPath, encode, signal: ctx.signal, fresh: !!o.fresh, onProgress: (progress, message) => ctx.progress(0.02 + progress * 0.96, message) })
+      if (pausable) {
+        // "Start over" applies to the first run only: a resumed run must keep the pieces the paused one left.
+        const r = await renderChunked({ props, outPath, encode, signal: ctx.signal, fresh: !!o.fresh && !ctx.resumed, onProgress: (progress, message) => ctx.progress(0.02 + progress * 0.96, message) })
         frames = r.framesRendered
       } else {
         await renderVideo({
@@ -178,11 +194,11 @@ async function start(o: ExportOptions): Promise<Job> {
     }
     patchProject(p.id, { status: advanceStatus(getProject(p.id).status, 'exported') })
     notifyExportDone(outPath)
-    // Only when nothing else is running or queued: putting the Mac to sleep must not cut off another job. This job is
-    // still counted until it returns, hence 1. Delayed so the finished state reaches the window first.
-    if (o.after !== 'none' && activeJobs() <= 1) setTimeout(() => void runAfterExport(o.after), 1500)
+    // Only when nothing else is running or queued: putting the Mac to sleep must not cut off another job (a paused one has
+    // nothing to cut off). This job is still counted until it returns, hence 1. Delayed so the finished state reaches the window first.
+    if (o.after !== 'none' && busyJobs() <= 1) setTimeout(() => void runAfterExport(o.after), 1500)
     return outPath
-  })
+  }, { pausable })
 }
 
 export async function batchStart(projectIds: string[], options: Omit<ExportOptions, 'projectId' | 'range'>): Promise<BatchExportResult> {
@@ -224,10 +240,10 @@ export function registerExportIpc(): void {
     const project = getProject(options.projectId)
     const source = project.sourceAssetId ? getAssetOrNull(project.sourceAssetId) : null
     const range = resolveRange(project, options.range)
-    if (!source || !useChunks(options.mode, range ? range.toMs - range.fromMs : (source.durationMs ?? 0))) return null
     const encode = { encoder: options.encoder ?? 'auto', streaming: !!options.streaming }
     const height = encode.streaming ? STREAMING_HEIGHT : options.height
     const fps = encode.streaming ? STREAMING_FPS : options.fps
+    if (!source || !rendersInPieces(project, options.mode, range, height, fps)) return null
     // Only the fingerprint is needed, so the file server's address does not matter.
     return partialOf(await buildVideoProps(project, height, fps, { asset: 'asset/', font: 'fonts/' }, range), encode)
   })

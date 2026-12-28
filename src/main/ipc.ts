@@ -2,7 +2,7 @@ import { t } from '@shared/i18n'
 import { app, ipcMain, shell } from 'electron'
 import type { StudioApi } from '@shared/api'
 import { registerExportIpc } from './exporter'
-import { cancelJob } from './jobs'
+import { cancelJob, pauseJob, resumeJob } from './jobs'
 import { aiReady, testAi } from './ai'
 import { cliStatus } from './cli'
 import { registerImageIpc } from './imagegen'
@@ -91,6 +91,8 @@ export function registerIpc(): void {
 
   handle('jobs', 'list', () => recentExportJobs())
   handle('jobs', 'cancel', (id) => cancelJob(id))
+  handle('jobs', 'pause', (id) => pauseJob(id))
+  handle('jobs', 'resume', (id) => resumeJob(id))
 
   handle('app', 'openExternal', async (url) => {
     if (!/^https:\/\//i.test(url)) throw new Error(t('Hanya alamat https yang bisa dibuka.'))

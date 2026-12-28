@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.1
+
+- **Mode render Otomatis mengikuti perkiraan lama render (`useChunks`, `AUTO_CHUNK_AFTER_RENDER_MS`):** *Otomatis* kini merender per potongan bila perkiraan lama render lebih dari **5 menit** (sebelumnya: bila videonya lebih dari 15 menit). Video pendek beresolusi 4K atau berlatar gerak kini ikut dirender per potongan, sehingga bisa dijeda dan dilanjutkan bila terputus. Dialog Ekspor mengirim pilihannya yang sudah diputuskan (`direct`/`chunked`) supaya render sama dengan yang dijelaskan dialog; ekspor batch memakai perkiraan yang sama di main.
+
+## 0.19.0
+
+- **Jeda & lanjutkan render (`jobs.ts`, `exporter.ts`, `JobProgress`, Antrean render):** ekspor per potongan kini punya tombol **Jeda** dan **Lanjutkan render** di dialog Ekspor dan Antrean render. Saat dijeda, job berstatus `paused`, melepas slot antrean `cpu` (ekspor lain bisa jalan) dan pengunci tidur Mac; potongan yang sudah jadi tetap tersimpan dan dipakai ulang saat dilanjutkan (job yang sama, berkas keluaran yang sama, tanpa opsi *mulai dari awal*). Pil status menampilkan **Render dijeda**. Render *Langsung* tetap hanya bisa dibatalkan.
+- **Potongan render diperkecil dari ±10 menit ke ±2 menit (`CHUNK_SECONDS`):** jeda atau terputus kini paling banyak mengulang ±2 menit video. Potongan dari versi sebelumnya tidak dipakai ulang (sidik jarinya berbeda).
+- **Migrasi database:** kolom `jobs.pausable`. Job yang dijeda saat aplikasi ditutup ditandai dibatalkan dengan petunjuk untuk melanjutkan dari dialog Ekspor; pembersih cache tetap menolak bekerja selama ada render yang dijeda, supaya potongannya tidak terhapus.
+
 ## 0.18.0
 
 - **Dropdown seragam untuk Sumber (`SourceStep` & `ReciterPanel`):** pemilih **Ambil rekaman dari** (`Berkas di komputer`, `Tilawah qari`, `YouTube`, `Doa (OpenDua)`) dan **Penyedia tilawah** (`MP3Quran`, `Quran.com`) kini memakai dropdown yang langsung menampilkan panel pilihannya tanpa judul ganda di bawahnya.

@@ -701,6 +701,7 @@ button.word-chip { font: inherit; }
 .render-pill.is-running { border-color: var(--accent); color: var(--accent); }
 .render-pill.is-done { color: var(--success); }
 .render-pill.is-error { color: var(--danger); }
+.render-pill.is-paused { border-color: var(--warning); color: var(--warning); }
 .rq-list, .be-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .rq-row { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--bg-sunken); }
 .rq-row__head, .rq-row__foot, .be-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }

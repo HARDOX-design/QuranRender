@@ -120,12 +120,18 @@ sampai akhir video ikut sejak awal hasil (bilah kemajuan terisi sepanjang hasil,
 tidak tampil (dialog memberi tahu). Suara latar memudar masuk dan keluar di awal dan akhir hasil. Hanya segmen di dalam rentang yang diperiksa sebelum ekspor.
 Nama berkasnya memuat rentangnya.
 
-**Cara render.** *Otomatis* merender sekali jalan untuk video pendek dan **per potongan** (sekitar 10 menit) untuk video lebih dari 15 menit; *Langsung* dan
+**Cara render.** *Otomatis* merender sekali jalan untuk video pendek dan **per potongan** (sekitar 2 menit) untuk render yang diperkirakan lebih dari 5 menit (perkiraan yang sama dengan di dialog, jadi 4K atau latar gerak lebih cepat mencapainya); *Langsung* dan
 *Per potongan* memaksa salah satunya. Potongan dirender berurutan tanpa suara, suaranya dirender sekali, lalu semuanya digabung tanpa encode ulang,
 jadi tidak ada penurunan mutu atau klik di sambungan. Total waktu hampir sama dengan render langsung. Keuntungannya: kalau ekspor terputus
 (aplikasi ditutup, gagal, dibatalkan), potongan yang sudah jadi disimpan dan dialog Ekspor menawarkan melanjutkan dari sana; centang
 *mulai dari awal* untuk membuangnya. Potongan hanya dipakai lagi bila proyek dan pengaturannya sama persis. Butuh ruang disk sementara sampai penggabungan
 selesai: potongan sebesar videonya, ditambah suara sekitar 11 MB per menit (video 2 jam kira-kira 1,4 GB).
+
+**Jeda dan lanjutkan.** Render per potongan bisa dijeda dengan tombol **Jeda** di dialog Ekspor atau di Antrean render, lalu diteruskan dengan
+**Lanjutkan render**. Selama dijeda, render tidak memakai prosesor dan antrean bisa mengerjakan ekspor lain. Potongan yang sudah jadi tetap tersimpan;
+potongan yang sedang dirender saat dijeda diulang, jadi paling banyak sekitar 2 menit video yang dirender ulang. Bila proyek atau pengaturannya
+diubah selama dijeda, render dimulai lagi dari awal agar videonya sesuai. Bila aplikasi ditutup saat dijeda, buka Ekspor dengan pengaturan yang sama
+untuk melanjutkan. Render *Langsung* tidak bisa dijeda, hanya dibatalkan.
 
 **Perkiraan waktu** ditampilkan di dialog. Awalnya perkiraan kasar dari pengukuran di satu komputer uji; setelah tiap ekspor, angkanya menyesuaikan
 dengan kecepatan komputermu. Latar **Gerak** kira-kira 1,7 kali lebih lama dirender daripada latar polos.

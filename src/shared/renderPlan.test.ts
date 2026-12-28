@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AUTO_CHUNK_AFTER_MS,
+  AUTO_CHUNK_AFTER_RENDER_MS,
   MOTION_FACTOR,
   RENDER_OVERHEAD_MS,
   STREAMING_FPS,
@@ -47,11 +47,17 @@ describe('planChunks', () => {
 })
 
 describe('useChunks', () => {
-  it('follows the mode, and in auto only from the threshold', () => {
+  it('follows the mode, and in auto only from the estimated render time threshold', () => {
     expect(useChunks('direct', 10 * 60 * 60_000)).toBe(false)
     expect(useChunks('chunked', 5_000)).toBe(true)
-    expect(useChunks('auto', AUTO_CHUNK_AFTER_MS - 1)).toBe(false)
-    expect(useChunks('auto', AUTO_CHUNK_AFTER_MS)).toBe(true)
+    expect(useChunks('auto', AUTO_CHUNK_AFTER_RENDER_MS - 1)).toBe(false)
+    expect(useChunks('auto', AUTO_CHUNK_AFTER_RENDER_MS)).toBe(true)
+  })
+
+  it('in auto, a short 4K video with a motion background is long enough to render in pieces', () => {
+    const est = (o: { width: number; height: number; motion: boolean }): number => estimateRenderMs({ durationMs: 4 * 60_000, fps: 30, msPerMpFrame: 16, ...o })
+    expect(useChunks('auto', est({ width: 1920, height: 1080, motion: false }))).toBe(false)
+    expect(useChunks('auto', est({ width: 3840, height: 2160, motion: true }))).toBe(true)
   })
 })
 
