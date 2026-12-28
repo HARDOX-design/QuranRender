@@ -66,7 +66,12 @@ export function SegmentText({ project, verses, surah, width, height, seg, t, uni
           <Fragment key={bi}>
             {withSeparator && layout.separator && (
               <div style={{ height: layout.gaps[1] * sepScale, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.9 }}>
-                <Separator width={sepWidth} height={layout.separator.height * sepScale} color={style.separatorColor ?? '#E6C687'} />
+                <Separator
+                  width={sepWidth}
+                  height={layout.separator.height * sepScale}
+                  color={style.separatorColor ?? '#E6C687'}
+                  variant={style.separatorStyle ?? 'ornament'}
+                />
               </div>
             )}
             <div style={{ marginTop: !withSeparator && bi > 0 && l.lines.length > 0 ? layout.gaps[bi] * layout.scales[bi] : 0 }}>

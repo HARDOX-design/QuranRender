@@ -307,9 +307,6 @@ button.word-chip { font: inherit; }
 .src-reciter small { font-size: var(--fs-11); }
 .src-reciter .qr-badge { flex: none; }
 .src-reciter:focus-visible { outline: var(--focus-ring-w) solid var(--focus); outline-offset: -1px; }
-.src-tabs { width: 100%; }
-.src-tabs .qr-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-.src-tabs .qr-seg button { justify-content: center; padding: 0 var(--sp-2); min-width: 0; }
 .dua-preview { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--bg-sunken); max-height: 150px; overflow: auto; }
 .dua-preview__ar { margin: 0; font-family: var(--font-ayah); font-size: var(--fs-16); line-height: 1.7; color: var(--text); text-align: right; }
 .dua-preview__tr { margin: 0; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
@@ -332,7 +329,15 @@ button.word-chip { font: inherit; }
 .ed-row > .qr-slider { flex: 1; min-width: 0; }
 .ed-row > .qr-field { flex: 1; min-width: 0; }
 .ed-color { width: 40px; height: 24px; padding: 0; border: 1px solid var(--border-control); border-radius: var(--r-ctl); background: none; cursor: pointer; }
+.preset-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.preset-group-lbl { margin: var(--sp-1) 0 0; font-size: var(--fs-11); font-weight: 600; color: var(--text-3); }
 .preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.preset-item { position: relative; display: grid; min-width: 0; }
+.preset-item > .preset-card { width: 100%; }
+.preset-del { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-xs); background: var(--bg-panel); color: var(--text-2); opacity: 0; cursor: pointer; transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+.preset-item:hover .preset-del, .preset-item:focus-within .preset-del { opacity: 1; }
+.preset-del:hover { color: var(--danger); border-color: var(--danger); }
+.preset-save-preview { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
 .preset-card { display: grid; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--bg-raised); color: var(--text-2); font-size: var(--fs-11); cursor: pointer; }
 .preset-card:hover { border-color: var(--text-3); }
 .preset-card.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
@@ -675,6 +680,8 @@ button.word-chip { font: inherit; }
 .fp-opt.is-selected .fp-opt__num { color: var(--accent); font-weight: 600; }
 .fp-basmalah-glyph { font-size: 24px; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; }
 .fp-basmalah-glyph--lg { font-size: 28px; }
+.fp-sep-preview { display: flex; align-items: center; justify-content: center; height: 20px; color: var(--text-2); overflow: hidden; }
+.fp-opt.is-selected .fp-sep-preview { color: var(--accent); }
 
 /* Overlay categorized add dropdown */
 .ov-menu { position: relative; }

@@ -48,7 +48,6 @@ export function LocalPanel({ busy }: { busy: boolean }) {
 
   return (
     <div className="import-form">
-      <p className="pn-h">{t('Berkas di komputer')}</p>
       {error && <ErrorAlert title={t('Impor gagal')} message={error} onClose={() => setError(null)} />}
       <div
         className={over && !disabled ? 'qr-drop qr-empty import-drop is-dragover' : 'qr-drop qr-empty import-drop'}

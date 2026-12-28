@@ -16,6 +16,20 @@ export const editor: Dict = {
 
   // StylePanel
   'Preset': 'Preset',
+  'Preset saya': 'My presets',
+  'Preset bawaan': 'Built-in presets',
+  'Simpan preset': 'Save preset',
+  'Perbarui': 'Update',
+  'Hapus preset {name}': 'Delete preset {name}',
+  'Hapus preset?': 'Delete preset?',
+  'Preset "{name}" akan dihapus dari daftar preset tersimpan Anda.': 'Preset "{name}" will be removed from your saved presets.',
+  'Preset "{name}" dihapus.': 'Preset "{name}" deleted.',
+  'Preset "{name}" diperbarui.': 'Preset "{name}" updated.',
+  'Preset "{name}" disimpan.': 'Preset "{name}" saved.',
+  'Nama preset': 'Preset name',
+  'Contoh: Reels Emas Malam': 'Example: Golden Night Reels',
+  'Gaya teks, warna, sorotan, pemisah, bingkai, dan warna/gerak latar saat ini akan disimpan untuk dipakai ulang di proyek lain. Berkas gambar atau video latar tidak ikut disimpan.':
+    'Current text style, colors, highlight, separator, frame, and solid/motion background will be saved for reuse in other projects. Image or video background files are not saved.',
   'Lebar maks.': 'Max width',
   'Bayangan': 'Shadow',
   'Posisi': 'Position',
@@ -52,7 +66,6 @@ export const editor: Dict = {
   'Nomor (1–122)': 'Number (1–122)',
   'Pilih kaligrafi Basmalah': 'Choose Basmalah calligraphy',
   'Nonaktif': 'Off',
-  'Aktif': 'On',
   'Kotak latar': 'Background box',
   '{n} aktif': '{n} active',
   'Huruf Arab': 'Arabic font',
@@ -284,6 +297,11 @@ export const editor: Dict = {
   // Separator
   Pemisah: 'Separator',
   'Garis pemisah': 'Separator line',
+  'Gaya pemisah': 'Separator style',
+  Ornamen: 'Ornament',
+  'Bintang Islami': 'Islamic star',
+  'Garis halus': 'Fine line',
+  'Garis ganda': 'Double line',
   Panjang: 'Length',
   'Garis hias di antara ayat dan terjemahan. Ruangnya ikut dihitung dalam tata letak, jadi tidak menimpa teks; ayat yang sudah hampir penuh bisa lebih cepat mengecil atau ditandai terlalu panjang.': 'A decorative line between the verse and its translation. Its space is part of the layout, so it never covers text; a verse that is already nearly full may shrink sooner or be flagged as too long.',
   // Ambient sound

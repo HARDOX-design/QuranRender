@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { Reciter } from '@shared/types'
 import { t } from '@shared/i18n'
-import { ErrorAlert, Icon, RangePicker, Segmented } from '../../../components/ui'
+import { ErrorAlert, Icon, RangePicker } from '../../../components/ui'
 import { errorText } from '../../../lib/format'
 import { rangeLabel, useSurahs } from '../../../lib/quran'
 import { useProject } from '../../../store/project'
@@ -31,6 +31,7 @@ export function ReciterPanel({ busy }: { busy: boolean }) {
   const project = useProject((s) => s.project)!
   const surahs = useSurahs()
   const searchId = useId()
+  const providerId = useId()
   const [provider, setProvider] = useState<Provider>('qdc')
   const [reciters, setReciters] = useState<Reciter[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -71,8 +72,20 @@ export function ReciterPanel({ busy }: { busy: boolean }) {
 
   return (
     <div className="import-form">
-      <p className="pn-h">{t('Tilawah qari')}</p>
-      <Segmented options={PROVIDERS} value={provider} onChange={setProvider} ariaLabel={t('Penyedia tilawah')} />
+      <div className="qr-fieldset">
+        <label className="qr-label" htmlFor={providerId}>
+          {t('Penyedia tilawah')}
+        </label>
+        <span className="qr-field">
+          <select id={providerId} value={provider} onChange={(e) => setProvider(e.target.value as Provider)}>
+            {PROVIDERS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
       {!project.surah ? (
         <>
           <span className="qr-help">{t('Silakan pilih surah dan rentang ayat terlebih dahulu.')}</span>

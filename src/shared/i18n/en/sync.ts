@@ -34,8 +34,8 @@ export const sync: Dict = {
   'Ganti segmen': 'Replace segments',
   'Sinkron otomatis (AI)': 'Auto sync (AI)',
   'Model penyelaras': 'Aligner model',
-  'Lebih cepat, cukup untuk tilawah yang jelas': 'Faster, good enough for clear recitation',
-  'Lebih teliti, lebih lama': 'More accurate, slower',
+  'Base (lebih cepat)': 'Base (faster)',
+  'Large (lebih teliti)': 'Large (more accurate)',
   'Layanan penyelaras': 'Aligner service',
   'Audio dikirim ke server Quranic Universal Aligner (bawaan: Hugging Face Space publik, bisa diganti ke server sendiri di Pengaturan).':
     'Audio is sent to the Quranic Universal Aligner server (default: public Hugging Face Space; configurable to your own server in Settings).',

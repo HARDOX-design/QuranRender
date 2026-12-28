@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { msg, t } from '@shared/i18n'
-import { PRESETS, type Preset } from '@shared/presets'
-import { SEPARATOR_MIN_WIDTH } from '@shared/separator'
+import { applyPresetState, PRESETS, type CustomPreset, type Preset } from '@shared/presets'
+import { SEPARATOR_MIN_WIDTH, SEPARATOR_STYLES, type SeparatorStyle } from '@shared/separator'
 import {
   DEFAULT_STYLE,
   TRANSLATION_FONTS,
@@ -12,8 +12,11 @@ import {
   type TranslationFont
 } from '@shared/style'
 import { FAMILY, TRANSLATION_FONT_META, type FontSpec } from '@video/fonts'
+import { Separator } from '@video/Separator'
 import { LookThumb } from '../../../components/LookThumb'
-import { Icon, Segmented } from '../../../components/ui'
+import { Icon, Segmented, Sheet } from '../../../components/ui'
+import { errorText } from '../../../lib/format'
+import { confirmDialog, toast } from '../../../store/app'
 import { useProject } from '../../../store/project'
 import { ColorRow, SelectRow, setStyle, Slider, SwitchRow } from './controls'
 import { BasmalahGlyphSelect, FontPreviewSelect, type FontOption } from './FontPicker'
@@ -91,36 +94,163 @@ function AccordionSection({ title, meta, defaultOpen = false, children }: { titl
   )
 }
 
-function applyPreset(p: Preset): void {
+function SeparatorStyleSelect({ value, onChange }: { value: SeparatorStyle; onChange: (v: SeparatorStyle) => void }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const labelId = useId()
+  const active = SEPARATOR_STYLES.find((s) => s.id === value) ?? SEPARATOR_STYLES[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div className="ed-row ed-row--wide fp" ref={rootRef}>
+      <span className="ed-row__lbl" id={labelId}>
+        {t('Gaya pemisah')}
+      </span>
+      <button
+        type="button"
+        className="fp-trigger"
+        aria-labelledby={labelId}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="fp-trigger__main">
+          <span className="fp-trigger__label">{t(active.label)}</span>
+        </span>
+        <Icon name="chevron-down" size="sm" />
+      </button>
+      {open && (
+        <div className="fp-pop" role="listbox" aria-label={t('Gaya pemisah')}>
+          {SEPARATOR_STYLES.map((opt) => {
+            const selected = opt.id === value
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                className={selected ? 'fp-opt is-selected' : 'fp-opt'}
+                onClick={() => {
+                  onChange(opt.id)
+                  setOpen(false)
+                }}
+              >
+                <span className="fp-opt__head">
+                  <span className="fp-opt__label">{t(opt.label)}</span>
+                  {selected && <Icon name="check" size="sm" />}
+                </span>
+                <span className="fp-sep-preview">
+                  <Separator width={180} height={18} color="currentColor" variant={opt.id} />
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function applyPreset(p: Preset | CustomPreset): void {
   const cur = useProject.getState().project
   if (!cur) return
-  // The user's chosen image/video stays; only the look comes from the preset. So do font overrides, calligraphy choices,
-  // ayah-number toggle, and separator settings so switching presets never undoes them.
-  const { color, dim, blur } = p.background
-  const keep = {
-    separator: cur.style.separator ?? DEFAULT_STYLE.separator,
-    separatorColor: cur.style.separatorColor ?? DEFAULT_STYLE.separatorColor,
-    separatorWidth: cur.style.separatorWidth ?? DEFAULT_STYLE.separatorWidth,
-    arabicFont: cur.style.arabicFont ?? DEFAULT_STYLE.arabicFont,
-    surahNameStyle: cur.style.surahNameStyle ?? DEFAULT_STYLE.surahNameStyle,
-    surahNameSize: cur.style.surahNameSize ?? DEFAULT_STYLE.surahNameSize,
-    basmalahStyle: cur.style.basmalahStyle ?? DEFAULT_STYLE.basmalahStyle,
-    basmalahGlyph: cur.style.basmalahGlyph ?? DEFAULT_STYLE.basmalahGlyph,
-    basmalahSize: cur.style.basmalahSize ?? DEFAULT_STYLE.basmalahSize,
-    showArabicAyahNumber: cur.style.showArabicAyahNumber ?? DEFAULT_STYLE.showArabicAyahNumber
-  }
-  useProject.getState().update({ style: { ...p.style, ...keep }, background: { ...cur.background, color, dim, blur } })
+  useProject.getState().update(applyPresetState(p, cur.style, cur.background))
 }
 
 export function StylePanel() {
   const style = useProject((s) => s.project!.style)
+  const background = useProject((s) => s.project!.background)
   const script = useProject((s) => s.project!.script)
   const isDua = useProject((s) => !!s.project?.dua)
   const basmalahStyle = style.basmalahStyle ?? 'text'
+  const [customPresets, setCustomPresets] = useState<CustomPreset[]>([])
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [presetName, setPresetName] = useState('')
+  const [savingPreset, setSavingPreset] = useState(false)
+  const presetNameId = useId()
+
+  useEffect(() => {
+    let live = true
+    void window.api.presets.list().then(
+      (list) => live && setCustomPresets(list),
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const activeCustom = customPresets.find((p) => p.id === style.presetId)
   const activePreset = PRESETS.find((p) => p.id === style.presetId)
   const activeHighlight = HIGHLIGHTS.find((h) => h.value === style.highlight)
   const activeArabicFont = ARABIC_FONT_OPTIONS.find((o) => o.value === (style.arabicFont ?? 'auto'))
+  const sepVariant: SeparatorStyle = style.separatorStyle ?? 'ornament'
+  const activeSepStyle = SEPARATOR_STYLES.find((s) => s.id === sepVariant) ?? SEPARATOR_STYLES[0]
   const hasBox = style.boxOpacity > 0
+
+  const saveNewPreset = async () => {
+    const trimmed = presetName.trim()
+    if (!trimmed) return
+    setSavingPreset(true)
+    try {
+      const saved = await window.api.presets.save({ name: trimmed, style, background })
+      setCustomPresets((list) => [saved, ...list.filter((x) => x.id !== saved.id)])
+      setStyle({ presetId: saved.id })
+      setPresetName('')
+      setSaveOpen(false)
+      toast('success', t('Preset "{name}" disimpan.', { name: saved.name }))
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setSavingPreset(false)
+    }
+  }
+
+  const updateActiveCustom = async () => {
+    if (!activeCustom) return
+    setSavingPreset(true)
+    try {
+      const saved = await window.api.presets.save({ id: activeCustom.id, name: activeCustom.name, style, background })
+      setCustomPresets((list) => [saved, ...list.filter((x) => x.id !== saved.id)])
+      toast('success', t('Preset "{name}" diperbarui.', { name: saved.name }))
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setSavingPreset(false)
+    }
+  }
+
+  const removeCustom = async (p: CustomPreset) => {
+    const ok = await confirmDialog({
+      title: t('Hapus preset?'),
+      body: t('Preset "{name}" akan dihapus dari daftar preset tersimpan Anda.', { name: p.name }),
+      confirmLabel: t('Hapus'),
+      danger: true
+    })
+    if (!ok) return
+    try {
+      await window.api.presets.remove(p.id)
+      setCustomPresets((list) => list.filter((x) => x.id !== p.id))
+      toast('success', t('Preset "{name}" dihapus.', { name: p.name }))
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
 
   const translationOptions = useMemo<FontOption<TranslationFont>[]>(
     () =>
@@ -164,7 +294,63 @@ export function StylePanel() {
 
   return (
     <div className="ed-panel-body ed-panel-body--flush">
-      <AccordionSection title={t('Preset')} meta={activePreset ? t(activePreset.name) : undefined} defaultOpen>
+      <AccordionSection
+        title={t('Preset')}
+        meta={activeCustom ? activeCustom.name : activePreset ? t(activePreset.name) : undefined}
+        defaultOpen
+      >
+        <div className="preset-bar">
+          <button
+            type="button"
+            className="qr-btn qr-btn--secondary qr-btn--sm"
+            disabled={savingPreset}
+            onClick={() => {
+              setPresetName('')
+              setSaveOpen(true)
+            }}
+          >
+            <Icon name="save" size="sm" />
+            {t('Simpan preset')}
+          </button>
+          {activeCustom && (
+            <button type="button" className="qr-btn qr-btn--ghost qr-btn--sm" disabled={savingPreset} onClick={() => void updateActiveCustom()}>
+              {t('Perbarui')}
+            </button>
+          )}
+        </div>
+        {customPresets.length > 0 && (
+          <>
+            <p className="preset-group-lbl">{t('Preset saya')}</p>
+            <div className="preset-grid">
+              {customPresets.map((p) => {
+                const thumbColor = p.background.kind === 'motion' && p.background.motion ? p.background.motion.colorA : p.background.color
+                return (
+                  <div key={p.id} className="preset-item">
+                    <button
+                      type="button"
+                      className={p.id === style.presetId ? 'preset-card is-selected' : 'preset-card'}
+                      aria-pressed={p.id === style.presetId}
+                      title={p.name}
+                      onClick={() => applyPreset(p)}
+                    >
+                      <LookThumb style={p.style} color={thumbColor} />
+                      <span className="preset-card__name">{p.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="preset-del"
+                      aria-label={t('Hapus preset {name}', { name: p.name })}
+                      onClick={() => void removeCustom(p)}
+                    >
+                      <Icon name="trash-2" size="sm" />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="preset-group-lbl">{t('Preset bawaan')}</p>
+          </>
+        )}
         <div className="preset-grid">
           {PRESETS.map((p) => (
             <button
@@ -280,10 +466,11 @@ export function StylePanel() {
         )}
       </AccordionSection>
 
-      <AccordionSection title={t('Pemisah')} meta={(style.separator ?? DEFAULT_STYLE.separator) ? t('Aktif') : t('Nonaktif')}>
+      <AccordionSection title={t('Pemisah')} meta={(style.separator ?? DEFAULT_STYLE.separator) ? t(activeSepStyle.label) : t('Nonaktif')}>
         <SwitchRow label={t('Garis pemisah')} checked={style.separator ?? DEFAULT_STYLE.separator} onChange={(v) => setStyle({ separator: v })} />
         {(style.separator ?? DEFAULT_STYLE.separator) && (
           <>
+            <SeparatorStyleSelect value={sepVariant} onChange={(v) => setStyle({ separatorStyle: v })} />
             <ColorRow label={t('Warna')} value={style.separatorColor ?? DEFAULT_STYLE.separatorColor} onChange={(v) => setStyle({ separatorColor: v }, 'separatorColor')} />
             <Slider
               label={t('Panjang')}
@@ -370,6 +557,54 @@ export function StylePanel() {
       <AccordionSection title={t('Transisi')} meta={`${style.fadeMs} ${t('md')}`}>
         <Slider label={t('Pudar')} value={style.fadeMs} min={0} max={1000} step={10} format={(v) => `${v} ${t('md')}`} onChange={(v) => setStyle({ fadeMs: v }, 'fadeMs')} />
       </AccordionSection>
+
+      {saveOpen && (
+        <Sheet
+          title={t('Simpan preset')}
+          size="sm"
+          onClose={() => setSaveOpen(false)}
+          footer={
+            <>
+              <button type="button" className="qr-btn qr-btn--secondary" onClick={() => setSaveOpen(false)}>
+                {t('Batal')}
+              </button>
+              <button type="button" className="qr-btn qr-btn--primary" disabled={!presetName.trim() || savingPreset} onClick={() => void saveNewPreset()}>
+                {t('Simpan')}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <div className="preset-save-preview">
+              <LookThumb
+                style={style}
+                color={background.kind === 'motion' && background.motion ? background.motion.colorA : background.color}
+              />
+              <span className="qr-help">
+                {t('Gaya teks, warna, sorotan, pemisah, bingkai, dan warna/gerak latar saat ini akan disimpan untuk dipakai ulang di proyek lain. Berkas gambar atau video latar tidak ikut disimpan.')}
+              </span>
+            </div>
+            <div className="qr-fieldset">
+              <label className="qr-label" htmlFor={presetNameId}>
+                {t('Nama preset')}
+              </label>
+              <span className="qr-field">
+                <input
+                  id={presetNameId}
+                  data-autofocus
+                  maxLength={60}
+                  value={presetName}
+                  placeholder={t('Contoh: Reels Emas Malam')}
+                  onChange={(e) => setPresetName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && presetName.trim() && !savingPreset) void saveNewPreset()
+                  }}
+                />
+              </span>
+            </div>
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }

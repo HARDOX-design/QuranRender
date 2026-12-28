@@ -178,4 +178,71 @@ export const PRESETS: Preset[] = [
   }
 ]
 
+export interface CustomPreset extends Preset {
+  custom: true
+  createdAt: number
+  updatedAt: number
+}
+
+export const isCustomPreset = (p: Preset | CustomPreset): p is CustomPreset => 'custom' in p && p.custom === true
+
+/** Strips project-specific media so a saved preset can be safely reused on any project. */
+export function sanitizePresetBackground(bg: Background): Background {
+  if (bg.kind === 'motion' && bg.motion) {
+    return {
+      kind: 'motion',
+      motion: { ...bg.motion },
+      color: bg.color,
+      assetId: null,
+      dim: bg.dim,
+      blur: bg.blur
+    }
+  }
+  return {
+    kind: 'color',
+    color: bg.color,
+    assetId: null,
+    dim: bg.dim,
+    blur: bg.blur
+  }
+}
+
+/** Applies a built-in or custom preset onto the current project style and background. */
+export function applyPresetState(
+  preset: Preset | CustomPreset,
+  curStyle: StyleSettings,
+  curBg: Background
+): { style: StyleSettings; background: Background } {
+  if (isCustomPreset(preset)) {
+    const keepMedia = curBg.kind === 'image' || curBg.kind === 'video' || curBg.kind === 'multi' || curBg.kind === 'source'
+    const background: Background = keepMedia
+      ? { ...curBg, color: preset.background.color, dim: preset.background.dim, blur: preset.background.blur }
+      : { ...preset.background, assetId: null }
+    return {
+      style: { ...DEFAULT_STYLE, ...preset.style, presetId: preset.id },
+      background
+    }
+  }
+
+  // For built-in presets, keep user font overrides, calligraphy choices, ayah-number toggle, and separator settings.
+  const { color, dim, blur } = preset.background
+  const keep = {
+    separator: curStyle.separator ?? DEFAULT_STYLE.separator,
+    separatorStyle: curStyle.separatorStyle ?? DEFAULT_STYLE.separatorStyle,
+    separatorColor: curStyle.separatorColor ?? DEFAULT_STYLE.separatorColor,
+    separatorWidth: curStyle.separatorWidth ?? DEFAULT_STYLE.separatorWidth,
+    arabicFont: curStyle.arabicFont ?? DEFAULT_STYLE.arabicFont,
+    surahNameStyle: curStyle.surahNameStyle ?? DEFAULT_STYLE.surahNameStyle,
+    surahNameSize: curStyle.surahNameSize ?? DEFAULT_STYLE.surahNameSize,
+    basmalahStyle: curStyle.basmalahStyle ?? DEFAULT_STYLE.basmalahStyle,
+    basmalahGlyph: curStyle.basmalahGlyph ?? DEFAULT_STYLE.basmalahGlyph,
+    basmalahSize: curStyle.basmalahSize ?? DEFAULT_STYLE.basmalahSize,
+    showArabicAyahNumber: curStyle.showArabicAyahNumber ?? DEFAULT_STYLE.showArabicAyahNumber
+  }
+  return {
+    style: { ...preset.style, ...keep },
+    background: { ...curBg, color, dim, blur }
+  }
+}
+
 export const presetById = (id: string): Preset | undefined => PRESETS.find((p) => p.id === id)

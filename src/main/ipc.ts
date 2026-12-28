@@ -6,6 +6,7 @@ import { cancelJob } from './jobs'
 import { aiReady, testAi } from './ai'
 import { cliStatus } from './cli'
 import { registerImageIpc } from './imagegen'
+import { registerPresetsIpc } from './presets'
 import { registerPublishIpc } from './publish'
 import { registerQuranIpc } from './quran'
 import { registerRepurposeIpc } from './repurpose'
@@ -98,6 +99,7 @@ export function registerIpc(): void {
   handle('app', 'version', () => app.getVersion())
 
   registerQuranIpc()
+  registerPresetsIpc()
   registerSourcesIpc()
   registerSyncIpc()
   registerTextIpc()

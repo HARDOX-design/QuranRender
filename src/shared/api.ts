@@ -3,6 +3,7 @@ import type { OpenDuaEntry } from './dua'
 import type { ExportRange } from './exportRange'
 import type { ImageRequest } from './imagegen'
 import type { PlatformId, PublishFacts, PublishKit } from './publish'
+import type { CustomPreset } from './presets'
 import type {
   RepurposeAnalyzeOptions,
   RepurposeAnalyzeResult,
@@ -17,6 +18,7 @@ import type { GpuEncoderInfo } from './renderPlan'
 import type {
   AlignProvider,
   Asset,
+  Background,
   BatchExportResult,
   Edition,
   ExportJobItem,
@@ -36,6 +38,7 @@ import type {
   ArabicScript,
   Verse
 } from './types'
+import type { StyleSettings } from './style'
 
 /**
  * window.api. Every method is the IPC channel `${group}:${method}` (preload builds them from `CHANNELS`), handled in
@@ -49,6 +52,11 @@ export interface StudioApi {
     save(project: Project): Promise<void>
     remove(id: string): Promise<void>
     duplicate(id: string): Promise<ProjectSummary>
+  }
+  presets: {
+    list(): Promise<CustomPreset[]>
+    save(input: { id?: string; name: string; style: StyleSettings; background: Background }): Promise<CustomPreset>
+    remove(id: string): Promise<void>
   }
   quran: {
     surahs(): Promise<SurahInfo[]>
@@ -196,6 +204,7 @@ type Group = Exclude<keyof StudioApi, 'files' | 'on'>
 /** Invoke channels, in the order preload exposes them. Adding a method: add it to StudioApi, here, and a handler in main. */
 export const CHANNELS: { [G in Group]: (keyof StudioApi[G])[] } = {
   projects: ['list', 'create', 'get', 'save', 'remove', 'duplicate'],
+  presets: ['list', 'save', 'remove'],
   quran: ['surahs', 'verses'],
   sources: ['importFile', 'reciters', 'download', 'duas', 'downloadDua', 'youtube', 'trim', 'waveform', 'spectrum', 'ambientOffset', 'importMedia'],
   sync: ['align'],

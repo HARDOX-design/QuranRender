@@ -129,5 +129,7 @@ export const main: Dict = {
   'Mentranskripsi bagian {i} dari {n}…': 'Transcribing part {i} of {n}…',
   'Mencocokkan transkrip ke ayat…': 'Matching transcript to verses…',
   'Surah belum terdeteksi otomatis oleh Whisper. Pilih surah pada informasi proyek lalu coba lagi.': 'Whisper could not auto-detect the surah. Select a surah in the project settings and try again.',
-  'Surah terdeteksi otomatis: {name}.': 'Auto-detected surah: {name}.'
+  'Surah terdeteksi otomatis: {name}.': 'Auto-detected surah: {name}.',
+  'Nama preset tidak boleh kosong.': 'Preset name cannot be empty.',
+  'Preset tidak ditemukan.': 'Preset not found.'
 }

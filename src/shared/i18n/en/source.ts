@@ -2,7 +2,6 @@ import type { Dict } from './types'
 
 export const source: Dict = {
   // SourceStep
-  'Berkas': 'File',
   'Qari': 'Reciter',
   'Doa': 'Dua',
   'Mengunduh tilawah': 'Downloading recitation',
@@ -12,7 +11,6 @@ export const source: Dict = {
   'Memotong sumber': 'Trimming source',
   'Pilihan sumber': 'Source options',
   'Ambil rekaman dari': 'Get a recording from',
-  'Asal rekaman': 'Recording origin',
   'Sumber proyek': 'Project source',
   'Belum ada rekaman': 'No recording yet',
   'Silakan impor berkas audio atau video, unduh tilawah qari, ambil dari YouTube, atau pilih doa OpenDua melalui panel di kiri.':

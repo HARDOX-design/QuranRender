@@ -34,7 +34,6 @@ export function YoutubePanel({ busy }: { busy: boolean }) {
         void start()
       }}
     >
-      <p className="pn-h">YouTube</p>
       {error && <ErrorAlert title={t('Unduhan gagal')} message={error} onClose={() => setError(null)} />}
       <div className="qr-fieldset">
         <label className="qr-label" htmlFor={id}>

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { t } from '@shared/i18n'
-import { Icon, JobProgress, RangePicker, Segmented } from '../../components/ui'
+import { Icon, JobProgress, RangePicker } from '../../components/ui'
 import { formatMs } from '../../lib/format'
 import { useSurahs } from '../../lib/quran'
 import { useActiveJob, useProject } from '../../store/project'
@@ -17,12 +17,13 @@ export function SourceStep({ onNext }: { onNext: () => void }) {
   const source = useProject((s) => (s.project?.sourceAssetId ? (s.assets[s.project.sourceAssetId] ?? null) : null))
   const surahs = useSurahs()
   const [tab, setTab] = useState<Tab>(project.dua ? 'dua' : 'file')
+  const sourceId = useId()
   const reciterId = useId()
   const tabs: { value: Tab; label: string }[] = [
-    { value: 'file', label: t('Berkas') },
-    { value: 'reciter', label: t('Qari') },
+    { value: 'file', label: t('Berkas di komputer') },
+    { value: 'reciter', label: t('Tilawah qari') },
     { value: 'youtube', label: 'YouTube' },
-    { value: 'dua', label: t('Doa') }
+    { value: 'dua', label: t('Doa (OpenDua)') }
   ]
   const jobs = [
     { job: useActiveJob('download'), label: project.dua || tab === 'dua' ? t('Mengunduh doa') : t('Mengunduh tilawah') },
@@ -37,9 +38,19 @@ export function SourceStep({ onNext }: { onNext: () => void }) {
     <div className="st-body src-step">
       <aside className="st-left" aria-label={t('Pilihan sumber')}>
         <div className="st-left__body">
-          <p className="pn-h">{t('Ambil rekaman dari')}</p>
-          <div className="src-tabs">
-            <Segmented options={tabs} value={tab} onChange={setTab} ariaLabel={t('Asal rekaman')} />
+          <div className="qr-fieldset">
+            <label className="qr-label" htmlFor={sourceId}>
+              {t('Ambil rekaman dari')}
+            </label>
+            <span className="qr-field">
+              <select id={sourceId} value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
+                {tabs.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </span>
           </div>
           {tab === 'file' && <LocalPanel busy={busy} />}
           {tab === 'reciter' && <ReciterPanel busy={busy} />}

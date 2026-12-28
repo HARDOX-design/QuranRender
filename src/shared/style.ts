@@ -1,3 +1,5 @@
+import type { SeparatorStyle } from './separator'
+
 /**
  * Look of the video. Presets fill every field; the user then edits any of them in the Editor.
  * Sizes are fractions of the canvas short side, so 16:9, 9:16 and 1:1 keep the same text size at any resolution.
@@ -31,6 +33,7 @@ export interface StyleSettings {
   frameColor: string
   /** A hairline with a small ornament between the ayah and its translation (only while a translation is shown). */
   separator: boolean
+  separatorStyle?: SeparatorStyle
   separatorColor: string
   /** Share of the text width the line spans. */
   separatorWidth: number
@@ -106,6 +109,7 @@ export const DEFAULT_STYLE: StyleSettings = {
   frame: false,
   frameColor: '#E6C687',
   separator: false,
+  separatorStyle: 'ornament',
   separatorColor: '#E6C687',
   separatorWidth: 0.6,
   showTranslation: true,

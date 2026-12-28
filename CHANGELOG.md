@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- **Dropdown seragam untuk Sumber (`SourceStep` & `ReciterPanel`):** pemilih **Ambil rekaman dari** (`Berkas di komputer`, `Tilawah qari`, `YouTube`, `Doa (OpenDua)`) dan **Penyedia tilawah** (`MP3Quran`, `Quran.com`) kini memakai dropdown yang langsung menampilkan panel pilihannya tanpa judul ganda di bawahnya.
+- **Dropdown & pintasan kondisional di Sinkron otomatis (`AlignPanel`):** **Layanan penyelaras** (`QUA`, `Whisper API`) dan **Model penyelaras** (`Base`, `Large`) kini memakai dropdown; catatan penjelasan dan pintasan **Atur server & kunci di Pengaturan** hanya muncul jika layanan yang dipilih belum diatur.
+- **Audit & 4 gaya Pemisah SVG (`separator.ts`, `Separator.tsx`, `StylePanel`):**
+  - Gaya **Ornamen** dirancang ulang agar lebih proporsional dan elegan (kelopak kaligrafi runcing halus dengan kurva Bezier, titik mutiara pengapit, serta belah ketupat berlapis).
+  - Menambahkan 3 gaya baru: **Bintang Islami** (Rub el Hizb), **Garis halus**, dan **Garis ganda**, semuanya dapat dipilih lewat dropdown **Gaya pemisah** dengan pratinjau SVG langsung dan ID gradien unik (`useId`).
+- **Preset kustom (simpan, pakai ulang, perbarui, hapus):** menambahkan tabel database `custom_presets` dan IPC `presets:*` sehingga gaya teks, warna, sorotan, pemisah, bingkai, serta warna/gerak latar saat ini dapat disimpan ke bagian **Preset saya**, dipakai ulang di proyek lain (tanpa menimpa media gambar/video yang sedang dipakai), diperbarui, atau dihapus.
+
 ## 0.17.1
 
 - **Polesan panel Latar (`BackgroundPanel`):** menyamakan desain dengan panel Gaya & Pengaturan v0.17.0 — pemilih **Jenis latar** memakai dropdown (`Warna polos`, `Gambar`, `Video`, `Multi latar`, `Video sumber`, `Latar gerak`), memakai accordion `.qr-group` dengan ringkasan status aktif, menampilkan **hanya** kontrol milik jenis latar yang sedang dipilih, dan menyembunyikan seksi **Penyesuaian** saat memilih *Warna polos* serta mengganti pemilih mode *loop* video ke dropdown.

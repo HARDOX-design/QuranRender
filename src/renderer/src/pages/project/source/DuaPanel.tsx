@@ -64,7 +64,6 @@ export function DuaPanel({ busy }: { busy: boolean }) {
 
   return (
     <div className="import-form">
-      <p className="pn-h">{t('Doa (OpenDua)')}</p>
       <label className="sr-only" htmlFor={searchId}>
         {t('Cari doa')}
       </label>

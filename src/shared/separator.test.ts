@@ -1,50 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { ornamentShapes, separatorMetrics } from './separator'
+import { SEPARATOR_STYLES, separatorMetrics, separatorShapes } from './separator'
 
-const xs = (poly: string): number[] => poly.split(' ').map((p) => Number(p.split(',')[0]))
-const ys = (poly: string): number[] => poly.split(' ').map((p) => Number(p.split(',')[1]))
+const pathNums = (d: string): number[] => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
 
-describe('ornamentShapes', () => {
-  it('stays inside its box at any width, including narrower than the ornament', () => {
-    for (const width of [900, 300, 120, 40]) {
-      const { polygons, lines, thickness, y } = ornamentShapes(width, 24)
-      for (const poly of polygons) {
-        expect(Math.min(...xs(poly))).toBeGreaterThanOrEqual(-1e-6)
-        expect(Math.max(...xs(poly))).toBeLessThanOrEqual(width + 1e-6)
-        expect(Math.min(...ys(poly))).toBeGreaterThanOrEqual(-1e-6)
-        expect(Math.max(...ys(poly))).toBeLessThanOrEqual(24 + 1e-6)
+describe('separatorShapes', () => {
+  it('exposes four unique separator styles', () => {
+    expect(SEPARATOR_STYLES).toHaveLength(4)
+    expect(new Set(SEPARATOR_STYLES.map((s) => s.id)).size).toBe(4)
+  })
+
+  it('stays inside its box at any width for every style, including narrow boxes', () => {
+    for (const { id } of SEPARATOR_STYLES) {
+      for (const width of [900, 300, 120, 40]) {
+        const height = 24
+        const { lines, paths, circles } = separatorShapes(id, width, height)
+        for (const line of lines) {
+          expect(line.x0, `${id}@${width}`).toBeGreaterThanOrEqual(-1e-6)
+          expect(line.x1, `${id}@${width}`).toBeLessThanOrEqual(width + 1e-6)
+          expect(line.x0, `${id}@${width}`).toBeLessThanOrEqual(line.x1 + 1e-6)
+          expect(line.y - line.thickness / 2, `${id}@${width}`).toBeGreaterThanOrEqual(-1e-6)
+          expect(line.y + line.thickness / 2, `${id}@${width}`).toBeLessThanOrEqual(height + 1e-6)
+        }
+        for (const p of paths) {
+          const nums = pathNums(p.d)
+          for (let i = 0; i < nums.length; i += 2) {
+            expect(nums[i], `${id}@${width} x`).toBeGreaterThanOrEqual(-1e-6)
+            expect(nums[i], `${id}@${width} x`).toBeLessThanOrEqual(width + 1e-6)
+            expect(nums[i + 1], `${id}@${width} y`).toBeGreaterThanOrEqual(-1e-6)
+            expect(nums[i + 1], `${id}@${width} y`).toBeLessThanOrEqual(height + 1e-6)
+          }
+        }
+        for (const c of circles) {
+          expect(c.cx - c.r, `${id}@${width}`).toBeGreaterThanOrEqual(-1e-6)
+          expect(c.cx + c.r, `${id}@${width}`).toBeLessThanOrEqual(width + 1e-6)
+          expect(c.cy - c.r, `${id}@${width}`).toBeGreaterThanOrEqual(-1e-6)
+          expect(c.cy + c.r, `${id}@${width}`).toBeLessThanOrEqual(height + 1e-6)
+        }
       }
-      for (const [a, b] of lines) {
-        expect(a).toBeGreaterThanOrEqual(0)
-        expect(b).toBeLessThanOrEqual(width)
-      }
-      expect(y - thickness / 2).toBeGreaterThanOrEqual(0)
-      expect(y + thickness / 2).toBeLessThanOrEqual(24)
     }
   })
 
-  it('keeps the leaves and the diamonds apart, so no shape sits on another', () => {
-    const [leftLeaf, rightLeaf, d1, d2, d3] = ornamentShapes(900, 24).polygons
-    const right = (p: string): number => Math.max(...xs(p))
-    const left = (p: string): number => Math.min(...xs(p))
-    expect(right(leftLeaf)).toBeLessThan(left(d1))
-    expect(right(d1)).toBeLessThan(left(d2))
-    expect(right(d2)).toBeLessThan(left(d3))
-    expect(right(d3)).toBeLessThan(left(rightLeaf))
+  it('runs the outer hairlines to the left and right edges for every style', () => {
+    for (const { id } of SEPARATOR_STYLES) {
+      const { lines } = separatorShapes(id, 900, 24)
+      expect(lines.length, id).toBeGreaterThanOrEqual(2)
+      expect(Math.min(...lines.map((l) => l.x0)), id).toBe(0)
+      expect(Math.max(...lines.map((l) => l.x1)), id).toBe(900)
+    }
   })
 
-  it('lets the hairline meet the tip of each leaf and run to the edges', () => {
-    const { lines, polygons } = ornamentShapes(900, 24)
-    expect(lines[0][0]).toBe(0)
-    expect(lines[1][1]).toBe(900)
-    expect(lines[0][1]).toBeCloseTo(Math.min(...xs(polygons[0])), 5)
-    expect(lines[1][0]).toBeCloseTo(Math.max(...xs(polygons[1])), 5)
-  })
-
-  it('shrinks the ornament rather than overflow when the line is short', () => {
-    const wide = ornamentShapes(900, 24).polygons.flatMap(xs)
-    const narrow = ornamentShapes(120, 24).polygons.flatMap(xs)
-    expect(Math.max(...narrow) - Math.min(...narrow)).toBeLessThan(Math.max(...wide) - Math.min(...wide))
+  it('shrinks the ornament proportionally rather than overflowing when narrow', () => {
+    const span = (width: number): number => {
+      const xs = separatorShapes('ornament', width, 24).paths.flatMap((p) => pathNums(p.d).filter((_, i) => i % 2 === 0))
+      return Math.max(...xs) - Math.min(...xs)
+    }
+    expect(span(120)).toBeLessThan(span(900))
   })
 })
 
