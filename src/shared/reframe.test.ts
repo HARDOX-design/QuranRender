@@ -128,7 +128,7 @@ describe('coverageFromSegments', () => {
 
 describe('adaptProjectForRepurpose', () => {
   it('produces a self-contained child project for a trimmed 9:16 clip', () => {
-    const src = baseProject()
+    const src = { ...baseProject(), collection: 'Live Streaming', pinned: true, archived: true }
     src.overlays = [
       { id: 'o1', kind: 'qari', text: '', assetId: null, x: 0.1, y: 0.9, anchorX: 0, anchorY: 1, size: 0.04, color: '#fff', opacity: 1, startMs: 0, endMs: null }
     ]
@@ -155,6 +155,9 @@ describe('adaptProjectForRepurpose', () => {
     expect(child.segments[0].startMs).toBe(150)
     expect(child.thumbnail).toBeUndefined()
     expect(child.publish).toBeUndefined()
+    expect(child.collection).toBe('Live Streaming')
+    expect(child.pinned).toBe(false)
+    expect(child.archived).toBe(false)
     expect(child.repurpose).toEqual({
       parentProjectId: 'p1',
       parentTitle: 'Al-Mulk Full',

@@ -2,8 +2,20 @@ import { t } from '@shared/i18n'
 import { randomUUID } from 'node:crypto'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizeCollection } from '@shared/projectList'
 import { DEFAULT_STYLE } from '@shared/style'
-import type { Asset, ExportJobItem, Job, JobKind, Project, ProjectBundle, ProjectInit, ProjectSummary } from '@shared/types'
+import type {
+  Asset,
+  DuplicateProjectOptions,
+  ExportJobItem,
+  Job,
+  JobKind,
+  Project,
+  ProjectBundle,
+  ProjectInit,
+  ProjectOrganizePatch,
+  ProjectSummary
+} from '@shared/types'
 import { getDb } from './db'
 import { emit } from './events'
 import { assetUrl, projectDir, projectsRoot } from './paths'
@@ -12,6 +24,9 @@ export function newProject(init: ProjectInit): Project {
   const now = Date.now()
   return {
     ...init,
+    collection: normalizeCollection(init.collection),
+    pinned: false,
+    archived: false,
     id: randomUUID(),
     step: 1,
     status: 'draft',
@@ -81,12 +96,17 @@ function summary(p: Project): ProjectSummary {
     aspect: p.aspect,
     ...coverage(p),
     duaTitle: p.dua?.title ?? null,
+    repurposeParentId: p.repurpose?.parentProjectId ?? null,
     repurposeParentTitle: p.repurpose?.parentTitle ?? null,
+    collection: normalizeCollection(p.collection),
+    pinned: Boolean(p.pinned),
+    archived: Boolean(p.archived),
     reciter: p.reciter,
     durationMs: src?.durationMs ?? null,
     segmentCount: p.segments.length,
     style: p.style,
     backgroundColor: p.background.color,
+    createdAt: p.createdAt,
     updatedAt: p.updatedAt
   }
 }
@@ -106,7 +126,7 @@ export function removeProject(id: string): void {
 }
 
 /** Copies the folder and the asset rows under new ids (asset paths are relative, so the copy is self-contained). */
-export function duplicateProject(id: string): ProjectSummary {
+export function duplicateProject(id: string, options?: DuplicateProjectOptions): ProjectSummary {
   const db = getDb()
   const rows = db.prepare('SELECT * FROM assets WHERE project_id = ?').all(id) as AssetRow[]
   const ids = new Map(rows.map((r) => [r.id, randomUUID()]))
@@ -115,7 +135,18 @@ export function duplicateProject(id: string): ProjectSummary {
   for (const [from, to] of ids) json = json.replaceAll(from, to)
   const src = JSON.parse(json) as Project
   const now = Date.now()
-  const copy: Project = { ...src, id: randomUUID(), title: `${src.title} (salinan)`, createdAt: now, updatedAt: now }
+  const title = options?.title?.trim() || t('{title} (salinan)', { title: src.title })
+  const collection = options && 'collection' in options ? normalizeCollection(options.collection) : normalizeCollection(src.collection)
+  const copy: Project = {
+    ...src,
+    id: randomUUID(),
+    title,
+    collection,
+    pinned: false,
+    archived: false,
+    createdAt: now,
+    updatedAt: now
+  }
   const insert = db.prepare(
     `INSERT INTO assets (id, project_id, kind, path, name, duration_ms, width, height, source, meta_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -127,6 +158,31 @@ export function duplicateProject(id: string): ProjectSummary {
   })()
   cpSync(join(projectsRoot(), id), projectDir(copy.id), { recursive: true })
   return summary(copy)
+}
+
+/** Updates organization metadata without bumping `updatedAt` so Home "Terbaru" order stays tied to real edits. */
+export function organizeProject(id: string, patch: ProjectOrganizePatch): ProjectSummary {
+  const cur = getProject(id)
+  const applied: Partial<Project> = {}
+  if (patch.collection !== undefined) {
+    applied.collection = normalizeCollection(patch.collection)
+  }
+  if (patch.archived !== undefined) {
+    applied.archived = Boolean(patch.archived)
+    if (applied.archived && patch.pinned === undefined) {
+      applied.pinned = false
+    }
+  }
+  if (patch.pinned !== undefined) {
+    applied.pinned = Boolean(patch.pinned)
+    if (applied.pinned && cur.archived && patch.archived === undefined) {
+      applied.archived = false
+    }
+  }
+  const next: Project = { ...cur, ...applied }
+  putProject(next)
+  emit.project({ projectId: id, patch: applied })
+  return summary(next)
 }
 
 // Assets ------------------------------------------------------------------------------------------------------

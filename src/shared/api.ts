@@ -20,6 +20,7 @@ import type {
   Asset,
   Background,
   BatchExportResult,
+  DuplicateProjectOptions,
   Edition,
   ExportJobItem,
   ExportOptions,
@@ -30,6 +31,7 @@ import type {
   Project,
   ProjectBundle,
   ProjectInit,
+  ProjectOrganizePatch,
   ProjectPatchEvent,
   ProjectSummary,
   Reciter,
@@ -51,7 +53,8 @@ export interface StudioApi {
     get(id: string): Promise<ProjectBundle>
     save(project: Project): Promise<void>
     remove(id: string): Promise<void>
-    duplicate(id: string): Promise<ProjectSummary>
+    duplicate(id: string, options?: DuplicateProjectOptions): Promise<ProjectSummary>
+    organize(id: string, patch: ProjectOrganizePatch): Promise<ProjectSummary>
   }
   presets: {
     list(): Promise<CustomPreset[]>
@@ -207,7 +210,7 @@ export const EVENTS = { job: 'event:job', project: 'event:project', asset: 'even
 type Group = Exclude<keyof StudioApi, 'files' | 'on'>
 /** Invoke channels, in the order preload exposes them. Adding a method: add it to StudioApi, here, and a handler in main. */
 export const CHANNELS: { [G in Group]: (keyof StudioApi[G])[] } = {
-  projects: ['list', 'create', 'get', 'save', 'remove', 'duplicate'],
+  projects: ['list', 'create', 'get', 'save', 'remove', 'duplicate', 'organize'],
   presets: ['list', 'save', 'remove'],
   quran: ['surahs', 'verses'],
   sources: ['importFile', 'reciters', 'download', 'duas', 'downloadDua', 'youtube', 'trim', 'waveform', 'spectrum', 'ambientOffset', 'importMedia'],

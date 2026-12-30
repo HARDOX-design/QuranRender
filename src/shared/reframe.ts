@@ -122,6 +122,8 @@ export function adaptProjectForRepurpose(src: Project, opts: AdaptRepurposeOptio
       toMs: range?.toMs ?? opts.durationMs,
       ...(opts.reason ? { reason: opts.reason } : {})
     },
+    pinned: false,
+    archived: false,
     createdAt: now,
     updatedAt: now
   }

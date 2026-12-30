@@ -157,11 +157,30 @@ export interface Project {
     toMs: number
     reason?: string
   } | null
+  /** User-defined folder/series name for organizing projects on Home. */
+  collection?: string | null
+  /** Pinned projects float to the top of the Home list. */
+  pinned?: boolean
+  /** Archived projects are hidden from active tabs and moved to the Archive tab. */
+  archived?: boolean
   createdAt: number
   updatedAt: number
 }
 
-export type ProjectInit = Pick<Project, 'title' | 'aspect' | 'surah' | 'ayahFrom' | 'ayahTo' | 'reciter' | 'script'>
+export type ProjectInit = Pick<Project, 'title' | 'aspect' | 'surah' | 'ayahFrom' | 'ayahTo' | 'reciter' | 'script'> & {
+  collection?: string | null
+}
+
+export interface DuplicateProjectOptions {
+  title?: string
+  collection?: string | null
+}
+
+export interface ProjectOrganizePatch {
+  collection?: string | null
+  pinned?: boolean
+  archived?: boolean
+}
 
 export interface ProjectSummary {
   id: string
@@ -180,13 +199,18 @@ export interface ProjectSummary {
   /** Set when the project uses an OpenDua supplication instead of a Quran surah. */
   duaTitle?: string | null
   /** Set when this project was repurposed from another project. */
+  repurposeParentId?: string | null
   repurposeParentTitle?: string | null
+  collection?: string | null
+  pinned?: boolean
+  archived?: boolean
   reciter: string
   durationMs: number | null
   segmentCount: number
   /** For the card thumbnail. */
   style: StyleSettings
   backgroundColor: string
+  createdAt: number
   updatedAt: number
 }
 

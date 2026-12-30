@@ -19,7 +19,7 @@ const FPS: Fps[] = [15, 24, 30, 60]
 
 export function BatchExportDialog({ projects, onClose }: { projects: ProjectSummary[]; onClose: () => void }) {
   const ids = { res: useId(), fps: useId(), stream: useId(), enc: useId(), mode: useId(), after: useId(), folder: useId() }
-  const ready = projects.filter((p) => p.segmentCount > 0 && (p.durationMs ?? 0) > 0)
+  const ready = projects.filter((p) => !p.archived && p.segmentCount > 0 && (p.durationMs ?? 0) > 0)
   const [selected, setSelected] = useState<string[]>(() => ready.map((p) => p.id))
   const [height, setHeight] = useState<Height>(1080)
   const [fps, setFps] = useState<Fps>(24)

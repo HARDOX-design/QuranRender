@@ -10,7 +10,7 @@ import { registerPresetsIpc } from './presets'
 import { registerPublishIpc } from './publish'
 import { registerQuranIpc } from './quran'
 import { registerRepurposeIpc } from './repurpose'
-import { bundle, createProject, duplicateProject, listProjects, recentExportJobs, removeProject, saveProject } from './repo'
+import { bundle, createProject, duplicateProject, listProjects, organizeProject, recentExportJobs, removeProject, saveProject } from './repo'
 import {
   aiKeyStatus,
   alignerTokenStatus,
@@ -51,7 +51,8 @@ export function registerIpc(): void {
   handle('projects', 'get', (id) => bundle(id))
   handle('projects', 'save', (p) => saveProject(p))
   handle('projects', 'remove', (id) => removeProject(id))
-  handle('projects', 'duplicate', (id) => duplicateProject(id))
+  handle('projects', 'duplicate', (id, options) => duplicateProject(id, options))
+  handle('projects', 'organize', (id, patch) => organizeProject(id, patch))
 
   handle('settings', 'get', () => getSettings())
   handle('settings', 'set', (patch) => setSettings(patch))

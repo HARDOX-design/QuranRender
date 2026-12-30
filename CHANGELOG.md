@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.0
+
+- **Dialog konfirmasi Duplikat proyek (`DuplicateProjectSheet`):** tombol **Duplikat** di Beranda kini membuka pop-up untuk mengubah nama salinan, memilih koleksi, dan mencentang **Langsung buka setelah diduplikat**, lengkap dengan status loading saat menyalin berkas serta toast sukses dengan pintasan **Buka**.
+- **Organisasi proyek Beranda (`projectList.ts`, `CollectionSheet`, `Home.tsx`):**
+  - **Koleksi / Folder:** field opsional `collection` pada proyek (dapat diisi saat membuat proyek baru, Proyek kosong, duplikat, atau lewat tombol koleksi di tiap baris proyek).
+  - **Pengelompokan (*Group by*) yang bisa dilipat:** *Tanpa grup*, *Koleksi*, *Induk & Repurpose* (mengelompokkan proyek induk dengan klip turunannya), *Qari*, *Surah*, *Format*, dan *Status*.
+  - **Urutkan (*Sort by*) & filter lebih lengkap:** *Terbaru*, *Terlama*, *Surah*, *Nama (A–Z)*, *Qari*, *Durasi terpanjang*, *Durasi terpendek*, ditambah filter **Format** (`16:9`, `9:16`, `1:1`) dan **Koleksi**; preferensi tampilan diingat otomatis.
+  - **Sematkan (Pin) & Arsipkan (Archive):** proyek yang disematkan selalu berada di atas; proyek yang diarsipkan berpindah ke tab **Arsip** (dilengkapi aksi **Urungkan** dan dikecualikan dari daftar Ekspor batch). Mengatur koleksi/pin/arsip tidak mengubah `updatedAt` sehingga urutan *Terbaru* tetap akurat.
+  - **Mode tampilan Ringkas:** tombol **Ringkas** untuk memadatkan tinggi baris saat daftar proyek sudah banyak.
+
 ## 0.19.1
 
 - **Mode render Otomatis mengikuti perkiraan lama render (`useChunks`, `AUTO_CHUNK_AFTER_RENDER_MS`):** *Otomatis* kini merender per potongan bila perkiraan lama render lebih dari **5 menit** (sebelumnya: bila videonya lebih dari 15 menit). Video pendek beresolusi 4K atau berlatar gerak kini ikut dirender per potongan, sehingga bisa dijeda dan dilanjutkan bila terputus. Dialog Ekspor mengirim pilihannya yang sudah diputuskan (`direct`/`chunked`) supaya render sama dengan yang dijelaskan dialog; ekspor batch memakai perkiraan yang sama di main.
