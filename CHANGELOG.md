@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2
+
+- **Sinkron otomatis:** status konfigurasi QUA juga mengenali kunci layanan AI yang sudah tersimpan, sehingga pintasan Pengaturan tidak tetap muncul setelah server dan kunci dikonfigurasi.
+
 ## 0.20.1
 
 - **Sinkron otomatis:** pintasan **Atur server & kunci di Pengaturan** kini hanya muncul saat server atau kunci QUA/Whisper belum siap. Catatan QUA memakai penjelasan bahwa audio dikirim ke Quranic Universal Aligner dengan Hugging Face Space publik sebagai bawaan.
