@@ -53,6 +53,13 @@ export function TextStep({ onNext }: { onNext: () => void }) {
     if (!isDua && useEditions.getState().list === null) void useEditions.getState().load()
   }, [isDua])
 
+  useEffect(() => {
+    if (isDua || catalog === null) return
+    const installed = catalog.filter((e) => e.installed).map((e) => e.id)
+    const missing = installed.filter((id) => !project.editions.includes(id))
+    if (missing.length > 0) useProject.getState().update({ editions: [...project.editions, ...missing] })
+  }, [catalog, isDua, project.editions])
+
   const installed = useMemo(
     () => project.editions.filter((id) => (isDua && id === OPENDUA_EDITION) || catalog?.some((e) => e.id === id && e.installed)),
     [project.editions, catalog, isDua]

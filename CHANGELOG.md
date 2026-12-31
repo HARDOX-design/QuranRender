@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1
+
+- **Sinkron otomatis:** pintasan **Atur server & kunci di Pengaturan** kini hanya muncul saat server atau kunci QUA/Whisper belum siap. Catatan QUA memakai penjelasan bahwa audio dikirim ke Quranic Universal Aligner dengan Hugging Face Space publik sebagai bawaan.
+- **Daftar terjemahan:** semua edisi yang sudah terpasang otomatis ikut tersedia di daftar terjemahan proyek, tanpa perlu menambahkannya lagi satu per satu.
+
 ## 0.20.0
 
 - **Dialog konfirmasi Duplikat proyek (`DuplicateProjectSheet`):** tombol **Duplikat** di Beranda kini membuka pop-up untuk mengubah nama salinan, memilih koleksi, dan mencentang **Langsung buka setelah diduplikat**, lengkap dengan status loading saat menyalin berkas serta toast sukses dengan pintasan **Buka**.
