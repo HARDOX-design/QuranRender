@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3
+
+- **Sinkron Whisper:** panduan konfigurasi kembali muncul jika kunci khusus Whisper belum disimpan. Kunci AI umum tidak lagi menyembunyikan panduan Whisper.
+
 ## 0.20.2
 
 - **Sinkron otomatis:** status konfigurasi QUA juga mengenali kunci layanan AI yang sudah tersimpan, sehingga pintasan Pengaturan tidak tetap muncul setelah server dan kunci dikonfigurasi.

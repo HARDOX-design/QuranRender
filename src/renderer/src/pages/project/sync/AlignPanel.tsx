@@ -49,7 +49,7 @@ export function AlignPanel() {
       const quaServer = (st.alignerUrl?.trim() || DEFAULT_QUA_URL).replace(/\/+$/, '')
       const quaConfigured = quaServer !== DEFAULT_QUA_URL || hfToken.configured || aiKey.configured
       const whisperUrl = st.whisperBaseUrl?.trim() || st.aiBaseUrl || ''
-      const whisperConfigured = Boolean(whisperUrl) && (whisperKey.configured || aiKey.configured || isLocalEndpoint(whisperUrl))
+      const whisperConfigured = Boolean(whisperUrl) && (whisperKey.configured || isLocalEndpoint(whisperUrl))
       setSetupState({ loaded: true, quaConfigured, whisperConfigured })
     })
     return () => {
